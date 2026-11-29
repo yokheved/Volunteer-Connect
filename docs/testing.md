@@ -130,7 +130,7 @@ Important query handlers include:
 
 ```text
 SearchVolunteersQuery
-GetVolunteerDetailsQuery
+GetVolunteerDetails
 GetVolunteer
 ListVolunteerRequests
 ListClientRequests
@@ -244,6 +244,19 @@ Monday 14:00–18:00 ✗
 ```
 
 Only Volunteer A should pass the availability filter.
+
+## Volunteer Profile Tests
+
+Implemented in `backend/tests/test_volunteer_details.py`:
+
+```text
+A client gets the public profile: city and country, categories, availability, About Me
+No email, phone, street, coordinates, Place ID or monthly goal
+The profile equals the volunteer's item in the search results
+Volunteer-only caller → 403, no token → 401
+Unknown id or a client-only user → 404
+A user with both roles can open a profile
+```
 
 ---
 

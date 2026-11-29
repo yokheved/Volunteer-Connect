@@ -44,16 +44,7 @@ class SearchVolunteers:
             windows = self.availability.list_for_volunteer(candidate.id)
             if not self._matches(candidate, categories, windows, parsed):
                 continue
-            volunteers.append(
-                {
-                    "id": candidate.id,
-                    "name": candidate.name,
-                    "address": public_address(candidate.address),
-                    "categories": categories,
-                    "about_me": candidate.about_me,
-                    "availability": windows,
-                }
-            )
+            volunteers.append(public_volunteer(candidate, categories, windows))
         return {"volunteers": volunteers}
 
     def _validate(self, filters: dict) -> dict:
@@ -118,6 +109,18 @@ class SearchVolunteers:
             ):
                 return False
         return True
+
+
+def public_volunteer(user, categories: list[str], availability: list[dict]) -> dict:
+    """What a client may see about a volunteer. No street, email or phone."""
+    return {
+        "id": user.id,
+        "name": user.name,
+        "address": public_address(user.address),
+        "categories": categories,
+        "about_me": user.about_me,
+        "availability": availability,
+    }
 
 
 def public_address(address: str | None) -> str:

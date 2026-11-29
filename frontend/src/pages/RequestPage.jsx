@@ -2,16 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
 import { getCurrentUser, setStoredToken } from "../services/authService";
 import { createVolunteerRequest } from "../services/clientService";
-
-const DAY_LABELS = {
-  SUNDAY: "Sunday",
-  MONDAY: "Monday",
-  TUESDAY: "Tuesday",
-  WEDNESDAY: "Wednesday",
-  THURSDAY: "Thursday",
-  FRIDAY: "Friday",
-  SATURDAY: "Saturday",
-};
+import { DAY_LABELS } from "../utils/days";
 
 const WEEKDAY_NAMES = [
   "SUNDAY",

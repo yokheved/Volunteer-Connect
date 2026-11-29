@@ -242,6 +242,11 @@ Information may include:
 
 Street, building number, and other sensitive account information are not exposed.
 
+- Each search result has a **View profile** button. The profile page loads the volunteer's current data from `GET /api/volunteers/{id}`.
+- **Send request** opens the request form for that volunteer.
+- **Back to search** shows the previous filters and results again. A new search from the profile page starts empty.
+- AI matching information is added together with the AI matching feature.
+
 ---
 
 ## Create Volunteering Request

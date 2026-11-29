@@ -1,46 +1,45 @@
 import { useCallback, useState } from "react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import AvailabilityList from "../components/AvailabilityList";
 import { setStoredToken } from "../services/authService";
 import { searchVolunteers } from "../services/clientService";
 import { ALLOWED_CATEGORIES } from "../services/volunteerService";
-
-const DAY_LABELS = {
-  SUNDAY: "Sunday",
-  MONDAY: "Monday",
-  TUESDAY: "Tuesday",
-  WEDNESDAY: "Wednesday",
-  THURSDAY: "Thursday",
-  FRIDAY: "Friday",
-  SATURDAY: "Saturday",
-};
 
 const RADIUS_OPTIONS = [5, 10, 25, 50];
 
 export default function SearchPage({
   prefill,
+  savedSearch,
+  onSearchChange,
   onLoggedOut,
   onShowProfile,
   onRequestVolunteer,
+  onViewVolunteer,
 }) {
-  // prefill is a rejected request whose details start the search.
-  const [filters, setFilters] = useState({
-    category: prefill?.category || "",
-    date: prefill?.date || "",
-    start_time: prefill?.start_time || "",
-    locationText: prefill?.location || "",
-    radius_km: "10",
-  });
-  const [place, setPlace] = useState(() =>
-    prefill
+  // savedSearch is the last search, restored when coming back to this page.
+  // prefill is a rejected request whose details start a new search.
+  const [filters, setFilters] = useState(
+    () =>
+      savedSearch?.filters || {
+        category: prefill?.category || "",
+        date: prefill?.date || "",
+        start_time: prefill?.start_time || "",
+        locationText: prefill?.location || "",
+        radius_km: "10",
+      },
+  );
+  const [place, setPlace] = useState(() => {
+    if (savedSearch) return savedSearch.place;
+    return prefill
       ? {
           address: prefill.location,
           google_place_id: prefill.google_place_id,
           latitude: prefill.latitude,
           longitude: prefill.longitude,
         }
-      : null,
-  );
-  const [volunteers, setVolunteers] = useState(null);
+      : null;
+  });
+  const [volunteers, setVolunteers] = useState(savedSearch?.volunteers || null);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
 
@@ -73,7 +72,9 @@ export default function SearchPage({
         longitude: place ? String(place.longitude) : "",
         radius_km: place ? filters.radius_km : "",
       });
-      setVolunteers(data.volunteers || []);
+      const found = data.volunteers || [];
+      setVolunteers(found);
+      onSearchChange({ filters, place, volunteers: found });
     } catch (err) {
       if (err.status === 401) {
         setStoredToken(null);
@@ -91,7 +92,7 @@ export default function SearchPage({
     <section className="card">
       <h1>Search volunteers</h1>
       <p className="lede">
-        {prefill
+        {prefill && !savedSearch
           ? "Filled in from your rejected request. Edit the filters and search again."
           : "Filter by category, time, and location."}
       </p>
@@ -173,26 +174,20 @@ export default function SearchPage({
                     ? volunteer.categories.join(", ")
                     : "No categories"}
                 </p>
-                <ul className="availability-list">
-                  {volunteer.availability.length === 0 ? (
-                    <li>No availability listed</li>
-                  ) : (
-                    volunteer.availability.map((window) => (
-                      <li
-                        key={`${window.day_of_week}-${window.start_time}-${window.end_time}`}
-                      >
-                        {DAY_LABELS[window.day_of_week] || window.day_of_week}{" "}
-                        {window.start_time}–{window.end_time}
-                      </li>
-                    ))
-                  )}
-                </ul>
+                <AvailabilityList windows={volunteer.availability} />
                 <div className="button-row">
                   <button
                     type="button"
                     onClick={() => onRequestVolunteer(volunteer)}
                   >
                     Request
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => onViewVolunteer(volunteer.id)}
+                  >
+                    View profile
                   </button>
                 </div>
               </article>

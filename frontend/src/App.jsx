@@ -7,12 +7,16 @@ import RegisterPage from "./pages/RegisterPage";
 import RequestPage from "./pages/RequestPage";
 import SearchPage from "./pages/SearchPage";
 import VolunteerDashboardPage from "./pages/VolunteerDashboardPage";
+import VolunteerProfilePage from "./pages/VolunteerProfilePage";
 import { getStoredToken } from "./services/authService";
 
 function App() {
   const [view, setView] = useState(getStoredToken() ? "profile" : "login");
   const [selectedVolunteer, setSelectedVolunteer] = useState(null);
+  const [selectedVolunteerId, setSelectedVolunteerId] = useState(null);
   const [searchPrefill, setSearchPrefill] = useState(null);
+  // The last search (filters and results), so going back shows the same results.
+  const [savedSearch, setSavedSearch] = useState(null);
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
 
@@ -47,12 +51,13 @@ function App() {
   // A fresh search from the profile starts with empty filters.
   const showSearch = useCallback(() => {
     setSearchPrefill(null);
+    setSavedSearch(null);
     setNotice("");
     setNoticeIsError(false);
     setView("search");
   }, []);
 
-  // Going back from the request form keeps any prefilled filters.
+  // Going back from the request form or a volunteer profile keeps the last search.
   const returnToSearch = useCallback(() => {
     setNotice("");
     setNoticeIsError(false);
@@ -61,6 +66,7 @@ function App() {
 
   const showSearchAgain = useCallback((request) => {
     setSearchPrefill(request);
+    setSavedSearch(null);
     setNotice("");
     setNoticeIsError(false);
     setView("search");
@@ -71,6 +77,13 @@ function App() {
     setNotice("");
     setNoticeIsError(false);
     setView("request");
+  }, []);
+
+  const showVolunteerProfile = useCallback((volunteerId) => {
+    setSelectedVolunteerId(volunteerId);
+    setNotice("");
+    setNoticeIsError(false);
+    setView("volunteerProfile");
   }, []);
 
   const showRequests = useCallback(() => {
@@ -136,8 +149,19 @@ function App() {
       {view === "search" ? (
         <SearchPage
           prefill={searchPrefill}
+          savedSearch={savedSearch}
+          onSearchChange={setSavedSearch}
           onLoggedOut={handleLoggedOut}
           onShowProfile={showProfile}
+          onRequestVolunteer={showRequest}
+          onViewVolunteer={showVolunteerProfile}
+        />
+      ) : null}
+      {view === "volunteerProfile" && selectedVolunteerId ? (
+        <VolunteerProfilePage
+          volunteerId={selectedVolunteerId}
+          onLoggedOut={handleLoggedOut}
+          onShowSearch={returnToSearch}
           onRequestVolunteer={showRequest}
         />
       ) : null}

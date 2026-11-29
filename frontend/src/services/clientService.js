@@ -13,6 +13,10 @@ export function listMyClientRequests(filters = {}) {
   return apiRequest(`/api/clients/me/requests${query ? `?${query}` : ""}`);
 }
 
+export function getVolunteer(volunteerId) {
+  return apiRequest(`/api/volunteers/${volunteerId}`);
+}
+
 export function searchVolunteers(filters) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {

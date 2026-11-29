@@ -399,24 +399,31 @@ Requires the CLIENT role.
 GET /api/volunteers/{volunteer_id}
 ```
 
-Returns information that a client may view about a volunteer.
+Returns the public profile a client sees before sending a request.
 
-Possible response:
+- Requires the CLIENT role, otherwise `403`. No token `401`.
+- `404` when the id does not exist or the user is not a volunteer.
+- `/api/volunteers/me` is a different route. `volunteer_id` must be a number.
+
+Response `200`. It has exactly the shape of one item in [Search Volunteers](#search-volunteers):
 
 ```json
 {
   "id": 12,
   "name": "Example Volunteer",
+  "address": "Tel Aviv-Yafo, Israel",
   "categories": [
-    "Shopping",
-    "Elderly Assistance"
+    "Elderly Assistance",
+    "Shopping"
   ],
   "about_me": "I enjoy assisting elderly people.",
-  "availability": []
+  "availability": [
+    { "day_of_week": "MONDAY", "start_time": "09:00", "end_time": "13:00" }
+  ]
 }
 ```
 
-Private account information is not returned.
+`address` is the city and country only. Street, email, phone, coordinates, Place ID and the monthly goal are not returned.
 
 ---
 
@@ -783,6 +790,10 @@ GetVolunteerAvailability
 GET /volunteers
         ↓
 SearchVolunteers
+
+GET /volunteers/{id}
+        ↓
+GetVolunteerDetails
 
 GET /volunteers/me
         ↓

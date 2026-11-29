@@ -6,6 +6,7 @@ from app.commands.update_volunteer_categories import UpdateVolunteerCategories
 from app.queries.get_volunteer import GetVolunteer
 from app.queries.get_volunteer_availability import GetVolunteerAvailability
 from app.queries.get_volunteer_categories import GetVolunteerCategories
+from app.queries.get_volunteer_details import GetVolunteerDetails
 from app.queries.list_volunteer_requests import ListVolunteerRequests
 from app.queries.search_volunteers import SearchVolunteers
 
@@ -27,6 +28,14 @@ def search_volunteers():
                 "radius_km": request.args.get("radius_km"),
             },
         )
+    ), 200
+
+
+@volunteers_bp.get("/<int:volunteer_id>")
+@jwt_required()
+def get_volunteer(volunteer_id: int):
+    return jsonify(
+        GetVolunteerDetails().execute(int(get_jwt_identity()), volunteer_id)
     ), 200
 
 
