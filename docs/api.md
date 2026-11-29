@@ -663,22 +663,19 @@ Bad values return `400`. Items are sorted by `date`, then `start_time`. Each ite
 
 ## Client Dashboard
 
+The client dashboard screen has no endpoint of its own either. It calls the client resource below once per status.
+
+### List My Client Requests
+
 ```http
-GET /api/dashboard/client
+GET /api/clients/me/requests?status=APPROVED&from=2026-11-27&to=2026-12-10
 ```
 
-Requires the CLIENT role.
+Requires the CLIENT role (`403` otherwise) and reads the client from the JWT. Like the volunteer list, it first closes requests whose time has passed.
 
-Possible response:
+Returns the requests the caller sent as a **client**. Requests sent to the caller as a volunteer are not included.
 
-```json
-{
-  "next_volunteering": {},
-  "pending_requests": [],
-  "approved_requests": [],
-  "completed_requests": []
-}
-```
+The `status`, `from` and `to` parameters and their validation are the same as in [List My Volunteer Requests](#list-my-volunteer-requests). Bad values return `400`. Items are sorted by `date`, then `start_time`. Each item has the same fields as [Get My Requests](#get-my-requests), plus `volunteer_name`, without `my_role` and `client_name`. No email or phone.
 
 ---
 
@@ -794,6 +791,10 @@ GetVolunteer
 GET /volunteers/me/requests
         ↓
 ListVolunteerRequests
+
+GET /clients/me/requests
+        ↓
+ListClientRequests
 ```
 
 Flask routes should remain thin and delegate business logic to the appropriate command/query handlers.

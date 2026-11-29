@@ -49,6 +49,7 @@ export default function ProfilePage({
   onShowSearch,
   onShowRequests,
   onShowDashboard,
+  onShowClientDashboard,
 }) {
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({
@@ -287,9 +288,15 @@ export default function ProfilePage({
                 Search volunteers
               </button>
             ) : null}
+            {/* With both roles each dashboard is named; with one role it is just "Dashboard". */}
             {user.roles.includes("VOLUNTEER") ? (
               <button type="button" onClick={onShowDashboard}>
-                Dashboard
+                {user.roles.includes("CLIENT") ? "Volunteer dashboard" : "Dashboard"}
+              </button>
+            ) : null}
+            {user.roles.includes("CLIENT") ? (
+              <button type="button" onClick={onShowClientDashboard}>
+                {user.roles.includes("VOLUNTEER") ? "Client dashboard" : "Dashboard"}
               </button>
             ) : null}
             <button type="button" onClick={onShowRequests}>

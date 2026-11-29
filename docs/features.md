@@ -280,6 +280,16 @@ The client dashboard displays:
 - Completed volunteering activities
 - Schedule
 
+Rules:
+
+- Only requests the client sent are shown. A user with both roles sees requests sent to them as a volunteer on the volunteer dashboard.
+- Approved requests and the upcoming activity are `APPROVED` requests that have not ended yet. An activity in progress still counts. The first one is the upcoming activity.
+- The schedule shows those activities for the next 14 days, grouped by date.
+- Completed activities are shown newest first: the 10 most recent, with the total count.
+- The client dashboard has no action buttons. Approving and rejecting are the volunteer's decision.
+- On the profile page, a user with one role sees a **Dashboard** button. A user with both roles sees **Volunteer dashboard** and **Client dashboard**.
+- The screen reads `GET /api/clients/me/requests`.
+
 ---
 
 # Volunteering Request Lifecycle

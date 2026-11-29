@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import ClientDashboardPage from "./pages/ClientDashboardPage";
 import LoginPage from "./pages/LoginPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -84,6 +85,12 @@ function App() {
     setView("dashboard");
   }, []);
 
+  const showClientDashboard = useCallback(() => {
+    setNotice("");
+    setNoticeIsError(false);
+    setView("clientDashboard");
+  }, []);
+
   const showProfile = useCallback(() => {
     setNotice("");
     setNoticeIsError(false);
@@ -110,10 +117,14 @@ function App() {
           onShowSearch={showSearch}
           onShowRequests={showRequests}
           onShowDashboard={showDashboard}
+          onShowClientDashboard={showClientDashboard}
         />
       ) : null}
       {view === "dashboard" ? (
         <VolunteerDashboardPage onLoggedOut={handleLoggedOut} onShowProfile={showProfile} />
+      ) : null}
+      {view === "clientDashboard" ? (
+        <ClientDashboardPage onLoggedOut={handleLoggedOut} onShowProfile={showProfile} />
       ) : null}
       {view === "requests" ? (
         <MyRequestsPage

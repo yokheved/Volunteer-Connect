@@ -4,6 +4,15 @@ export function createVolunteerRequest(payload) {
   return apiRequest("/api/requests", { method: "POST", body: payload });
 }
 
+export function listMyClientRequests(filters = {}) {
+  const params = new URLSearchParams();
+  for (const key of ["status", "from", "to"]) {
+    if (filters[key]) params.set(key, filters[key]);
+  }
+  const query = params.toString();
+  return apiRequest(`/api/clients/me/requests${query ? `?${query}` : ""}`);
+}
+
 export function searchVolunteers(filters) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {

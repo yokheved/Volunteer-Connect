@@ -50,6 +50,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         VolunteerRequest,
     )
     from app.routes.auth import auth_bp
+    from app.routes.clients import clients_bp
     from app.routes.requests import requests_bp
     from app.routes.users import users_bp
     from app.routes.volunteers import volunteers_bp
@@ -57,6 +58,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(volunteers_bp)
+    app.register_blueprint(clients_bp)
     app.register_blueprint(requests_bp)
     _register_error_handlers(app)
     _register_jwt_handlers(app)

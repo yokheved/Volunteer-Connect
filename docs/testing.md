@@ -133,7 +133,7 @@ SearchVolunteersQuery
 GetVolunteerDetailsQuery
 GetVolunteer
 ListVolunteerRequests
-GetClientDashboardQuery
+ListClientRequests
 GetPendingRequestsQuery
 ```
 
@@ -204,6 +204,16 @@ No goal → remaining and progress are null
 Bad month format → 400
 GET /api/volunteers/me/requests returns only requests where the caller is the volunteer
 status, from and to filters; bad values → 400
+```
+
+Implemented in `backend/tests/test_client_me.py`:
+
+```text
+GET /api/clients/me/requests requires the CLIENT role
+Only requests the caller sent as a client; not requests sent to them as a volunteer
+volunteer_name is returned; email and phone are not
+status, from and to filters; bad values → 400
+Ended APPROVED requests are returned as COMPLETED, expired PENDING as REJECTED
 ```
 
 ---
@@ -320,7 +330,7 @@ POST /api/requests/{id}/reject
 
 GET /api/volunteers/me
 GET /api/volunteers/me/requests
-GET /api/dashboard/client
+GET /api/clients/me/requests
 ```
 
 Tests should verify:

@@ -34,9 +34,29 @@ class RequestRepository:
         from_day: date | None = None,
         to_day: date | None = None,
     ) -> list[VolunteerRequest]:
-        query = db.select(VolunteerRequest).where(
-            VolunteerRequest.volunteer_id == volunteer_id
+        return self._list_filtered(
+            VolunteerRequest.volunteer_id == volunteer_id, status, from_day, to_day
         )
+
+    def list_for_client(
+        self,
+        client_id: int,
+        status: str | None = None,
+        from_day: date | None = None,
+        to_day: date | None = None,
+    ) -> list[VolunteerRequest]:
+        return self._list_filtered(
+            VolunteerRequest.client_id == client_id, status, from_day, to_day
+        )
+
+    def _list_filtered(
+        self,
+        owner_condition,
+        status: str | None,
+        from_day: date | None,
+        to_day: date | None,
+    ) -> list[VolunteerRequest]:
+        query = db.select(VolunteerRequest).where(owner_condition)
         if status is not None:
             query = query.where(VolunteerRequest.status == status)
         if from_day is not None:
