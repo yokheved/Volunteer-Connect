@@ -11,6 +11,20 @@ export const ALLOWED_CATEGORIES = [
   "Cleaning",
 ];
 
+export function getMyVolunteer(month) {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return apiRequest(`/api/volunteers/me${query}`);
+}
+
+export function listMyVolunteerRequests(filters = {}) {
+  const params = new URLSearchParams();
+  for (const key of ["status", "from", "to"]) {
+    if (filters[key]) params.set(key, filters[key]);
+  }
+  const query = params.toString();
+  return apiRequest(`/api/volunteers/me/requests${query ? `?${query}` : ""}`);
+}
+
 export function getMyCategories() {
   return apiRequest("/api/volunteers/me/categories");
 }

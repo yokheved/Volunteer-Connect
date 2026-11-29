@@ -5,6 +5,7 @@ import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import RequestPage from "./pages/RequestPage";
 import SearchPage from "./pages/SearchPage";
+import VolunteerDashboardPage from "./pages/VolunteerDashboardPage";
 import { getStoredToken } from "./services/authService";
 
 function App() {
@@ -77,6 +78,12 @@ function App() {
     setView("requests");
   }, []);
 
+  const showDashboard = useCallback(() => {
+    setNotice("");
+    setNoticeIsError(false);
+    setView("dashboard");
+  }, []);
+
   const showProfile = useCallback(() => {
     setNotice("");
     setNoticeIsError(false);
@@ -102,7 +109,11 @@ function App() {
           onLoggedOut={handleLoggedOut}
           onShowSearch={showSearch}
           onShowRequests={showRequests}
+          onShowDashboard={showDashboard}
         />
+      ) : null}
+      {view === "dashboard" ? (
+        <VolunteerDashboardPage onLoggedOut={handleLoggedOut} onShowProfile={showProfile} />
       ) : null}
       {view === "requests" ? (
         <MyRequestsPage

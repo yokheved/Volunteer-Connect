@@ -131,7 +131,8 @@ Important query handlers include:
 ```text
 SearchVolunteersQuery
 GetVolunteerDetailsQuery
-GetVolunteerDashboardQuery
+GetVolunteer
+ListVolunteerRequests
 GetClientDashboardQuery
 GetPendingRequestsQuery
 ```
@@ -190,6 +191,20 @@ Progress:           60%
 Only `COMPLETED` volunteering activities should contribute to completed hours.
 
 Pending, approved, and rejected requests should not count toward the completed-hours total.
+
+Implemented in `backend/tests/test_volunteer_me.py`:
+
+```text
+Only COMPLETED requests of the requested month count
+Another volunteer's hours do not count
+An APPROVED request whose end time passed is completed and counted
+Goal 20, completed 12 → remaining 8, progress 60
+Completed above the goal → remaining 0, progress 100
+No goal → remaining and progress are null
+Bad month format → 400
+GET /api/volunteers/me/requests returns only requests where the caller is the volunteer
+status, from and to filters; bad values → 400
+```
 
 ---
 
@@ -303,7 +318,8 @@ POST /api/requests
 POST /api/requests/{id}/approve
 POST /api/requests/{id}/reject
 
-GET /api/dashboard/volunteer
+GET /api/volunteers/me
+GET /api/volunteers/me/requests
 GET /api/dashboard/client
 ```
 

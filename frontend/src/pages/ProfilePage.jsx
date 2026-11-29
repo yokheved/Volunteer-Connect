@@ -44,7 +44,12 @@ function roleLabels(roles) {
   return labels.join(", ");
 }
 
-export default function ProfilePage({ onLoggedOut, onShowSearch, onShowRequests }) {
+export default function ProfilePage({
+  onLoggedOut,
+  onShowSearch,
+  onShowRequests,
+  onShowDashboard,
+}) {
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({
     firstName: "",
@@ -280,6 +285,11 @@ export default function ProfilePage({ onLoggedOut, onShowSearch, onShowRequests 
             {user.roles.includes("CLIENT") ? (
               <button type="button" onClick={onShowSearch}>
                 Search volunteers
+              </button>
+            ) : null}
+            {user.roles.includes("VOLUNTEER") ? (
+              <button type="button" onClick={onShowDashboard}>
+                Dashboard
               </button>
             ) : null}
             <button type="button" onClick={onShowRequests}>

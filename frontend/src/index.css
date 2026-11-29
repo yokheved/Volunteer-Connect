@@ -300,3 +300,30 @@ button.danger {
   background: #e3ecf7;
   color: #1d3f6e;
 }
+
+.goal-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.goal-progress progress {
+  flex: 1;
+  height: 0.8rem;
+  accent-color: #245b4f;
+}
+
+.schedule {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.schedule dt {
+  font-weight: 600;
+  color: #52606d;
+}
+
+.schedule dd {
+  margin: 0.15rem 0 0;
+}

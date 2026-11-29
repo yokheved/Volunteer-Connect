@@ -179,6 +179,16 @@ The volunteer dashboard displays:
 - Pending volunteering requests
 - Schedule
 
+Rules:
+
+- The month is the current calendar month in server local time.
+- Completed hours are the durations of `COMPLETED` activities with a date in that month. Activities close automatically when their end time passes.
+- Remaining hours never go below 0, and the progress indicator stops at 100%. Without a goal, the dashboard shows completed hours and asks the volunteer to set a goal.
+- Upcoming activities are `APPROVED` activities that have not ended yet. An activity in progress is still upcoming. The first one is the next activity.
+- The schedule shows upcoming activities for the next 14 days, grouped by date.
+- The volunteer can approve or reject pending requests directly from the dashboard.
+- The screen reads `GET /api/volunteers/me` and `GET /api/volunteers/me/requests`. There is no endpoint named after the dashboard.
+
 ---
 
 ## Request Approval

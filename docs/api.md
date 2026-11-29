@@ -606,24 +606,58 @@ Every status change uses a conditional update (`... WHERE id = :id AND status = 
 
 ## Volunteer Dashboard
 
+The volunteer dashboard screen has no endpoint of its own. It uses the two volunteer resources below. Both require the VOLUNTEER role (`403` otherwise) and read the volunteer from the JWT. Both first close requests whose time has passed (see [Automatic close](#automatic-close)), so finished activities are already `COMPLETED`.
+
+### Get My Volunteer Data
+
 ```http
-GET /api/dashboard/volunteer
+GET /api/volunteers/me?month=2026-11
 ```
 
-Requires the VOLUNTEER role.
+`month` (`YYYY-MM`) is optional. The default is the current calendar month in server local time. Any other format returns `400`.
 
-Possible response:
+Response `200`:
 
 ```json
 {
-  "monthly_goal": 20,
-  "completed_hours": 12,
-  "remaining_hours": 8,
-  "next_volunteering": {},
-  "pending_requests": [],
-  "upcoming_activities": []
+  "id": 7,
+  "name": "Avi Levi",
+  "about_me": "I enjoy helping with errands.",
+  "categories": ["Shopping", "Tutoring"],
+  "availability": [
+    { "day_of_week": "MONDAY", "start_time": "09:00", "end_time": "13:00" }
+  ],
+  "monthly_hours": {
+    "month": "2026-11",
+    "goal": 20,
+    "completed": 12,
+    "remaining": 8,
+    "progress_percent": 60
+  }
 }
 ```
+
+- `completed`: the sum of `duration` of the volunteer's `COMPLETED` requests whose `date` is in that month.
+- `goal`: the saved `monthly_hours_goal`, or `null`.
+- `remaining`: `max(goal - completed, 0)`, or `null` without a goal.
+- `progress_percent`: `completed / goal` as a whole percent, at most `100`. It is `null` without a goal or when the goal is `0`.
+- Email, phone and address are not returned. They are in `GET /api/users/me`.
+
+### List My Volunteer Requests
+
+```http
+GET /api/volunteers/me/requests?status=APPROVED&from=2026-11-27&to=2026-12-10
+```
+
+Returns the requests where the caller is the **volunteer**. Requests the caller sent as a client are not included; `GET /api/requests` returns both sides.
+
+| Parameter | Description |
+|---|---|
+| `status` | Optional. One of `PENDING`, `APPROVED`, `REJECTED`, `COMPLETED` (any case). |
+| `from` | Optional. `YYYY-MM-DD`, inclusive, compared with `date`. |
+| `to` | Optional. `YYYY-MM-DD`, inclusive. Must not be before `from`. |
+
+Bad values return `400`. Items are sorted by `date`, then `start_time`. Each item has the same fields as [Get My Requests](#get-my-requests), plus `client_name`, without `my_role` and `volunteer_name`. No email or phone.
 
 ---
 
@@ -753,9 +787,13 @@ GET /volunteers
         ↓
 SearchVolunteers
 
-GET /dashboard/volunteer
+GET /volunteers/me
         ↓
-GetVolunteerDashboardQuery
+GetVolunteer
+
+GET /volunteers/me/requests
+        ↓
+ListVolunteerRequests
 ```
 
 Flask routes should remain thin and delegate business logic to the appropriate command/query handlers.
