@@ -94,7 +94,7 @@ When a user registers or updates their address, the system must use Google Maps 
 - The selected location is associated with the user's profile.
 - The address field must be validated before saving.
 - If the user edits the address after selecting a suggestion, they must select a valid suggestion again.
-- The stored Place ID, formatted address, and coordinates support later travel-time checks. The Deep Agent sends those Place IDs to Google Maps Grounding Lite. Places Autocomplete remains the way a person selects an address.
+- The stored Place ID, formatted address, and coordinates support later travel-time checks. `check_volunteer_schedule` sends stored Place IDs to Google Maps. Places Autocomplete remains the way a person selects an address.
 
 The integration should use Google Maps Platform and follow its API usage and data storage policies.
 
@@ -387,31 +387,41 @@ experience assisting elderly people with shopping and errands.
 
 The report is stored and can be displayed in the application.
 
-The agent saves at most six matches for a request, highest score first. If fewer volunteers are eligible, it saves only those. It does not approve or reject the request, and it does not send email.
+The agent returns at most six volunteers for a search, highest score first. If fewer volunteers are eligible, it returns only those. A volunteering request is created only after the client selects one. The agent does not approve or reject the request, and it does not send email.
 
 ## Matching results display
 
-The client reviews stored matches for a request.
+The client reviews the volunteers the agent returned for the search.
 
 - The list follows the agent's order.
-- The screen shows the first three matches.
-- **Show More** reveals the other stored matches, at most three more.
-- **Show More** is shown only when more than three matches were stored.
-- Each row shows the match information the agent stored, including the score and the written explanation.
+- The screen shows the first three volunteers.
+- **Show More** reveals the other returned volunteers, at most three more.
+- **Show More** is shown only when more than three volunteers were returned.
+- Each row shows the match information the agent returned, including the score and the written explanation.
 
 ---
 
 # Custom MCP Tools
 
-The project develops exactly two custom MCP tools.
+The project develops four custom MCP tools on one server: `search_volunteers`, `get_volunteer_details`, `check_volunteer_schedule`, and `get_volunteer_history`.
+
+## `search_volunteers`
+
+The agent uses this tool for the structured search filters: category, date and start time, and location. It reuses the existing volunteer search query.
+
+## `get_volunteer_details`
+
+The agent uses this tool for the public profile of one or more volunteers. It reuses the existing volunteer details query.
 
 ## `check_volunteer_schedule`
 
-The agent uses this tool to decide whether a volunteer can take the task without a scheduling conflict.
+The agent uses this tool during search, before a volunteering request exists, and only when the client supplied a date and start time.
 
-The tool checks `APPROVED` commitments, start times, durations, and travel times supplied by the agent. With no relevant earlier task, it uses the volunteer's home location. For consecutive tasks, it considers travel from the previous task to the requested task, and whether the volunteer can reach the next approved task on time.
+The tool receives `date`, `timeslot` (`HH:MM-HH:MM`), `client_id`, and `volunteer_id` on the call. It does not read a shared client id, and it does not accept a request id or travel minutes. The destination is that client's saved Place ID.
 
-It does not call Google Maps. It returns whether the volunteer is available and explains any conflict.
+It rejects the timeslot when it sits outside the volunteer's weekly availability or overlaps an `APPROVED` task. For an approved task that ends before the slot, it calls Google Maps for the trip from that task to the client. For an approved task that starts after the slot, it calls Google Maps for the trip from the client to that task. The slot is rejected when either drive runs into the neighboring task's finish or start. A missing travel time is not treated as zero minutes or as available.
+
+The tool does not create, approve, reject, or modify a request.
 
 ## `get_volunteer_history`
 
@@ -419,11 +429,11 @@ The agent uses this tool for structured history: completed tasks, categories, re
 
 ---
 
-# Google Maps Grounding Lite
+# Google Maps
 
-Google Maps Grounding Lite is an external MCP service. The Deep Agent calls `https://mapstools.googleapis.com/mcp` and uses `compute_routes` for distance and estimated travel time. Waypoints may be Place IDs already stored for the volunteer or the request. The agent passes the travel times to `check_volunteer_schedule`.
+Google Maps is an external MCP service. `check_volunteer_schedule` calls `https://mapstools.googleapis.com/mcp` and uses `compute_routes` for driving travel time between stored Place IDs. The agent does not call Google for this check, and it does not pass minutes into the tool.
 
-The service does not provide real-time traffic or a prediction for a future departure time. It is not one of the two custom tools. The agent's API key stays in `GOOGLE_MAPS_MCP_API_KEY`.
+The service does not provide real-time traffic or a prediction for a future departure time. It is not one of the four custom tools. The API key stays in `GOOGLE_MAPS_MCP_API_KEY`.
 
 ---
 
@@ -431,7 +441,7 @@ The service does not provide real-time traffic or a prediction for a future depa
 
 The Deep Agent may use Tavily through MCP when external up-to-date information is needed.
 
-Tavily is an external search capability and is not one of the two MCP tools developed by the project team.
+Tavily is an external search capability and is not one of the four custom MCP tools.
 
 It is used only when the matching process requires additional external context.
 

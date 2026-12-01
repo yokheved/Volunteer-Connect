@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -10,9 +10,13 @@ if str(BACKEND_ROOT) not in sys.path:
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from agent.maps_client import travel_minutes
 from app.errors import AppError
 from app.extensions import db
-from app.queries.check_volunteer_schedule import CheckVolunteerSchedule
+from app.queries.check_volunteer_schedule import (
+    CheckVolunteerSchedule,
+    TravelTimeUnavailable,
+)
 
 mcp = MCPServer("volunteer-connect")
 # Names only. mcp dev passes these through cmd.exe, which treats < and > as redirection.
@@ -32,14 +36,6 @@ mcp.dependencies.extend(
 _application = None
 
 
-class TravelTrip(BaseModel):
-    """One trip the agent already measured. This tool does not call Google."""
-
-    from_place_id: str = Field(description="Google Place ID of the origin")
-    to_place_id: str = Field(description="Google Place ID of the destination")
-    minutes: int = Field(ge=0, description="Travel minutes already returned for this trip")
-
-
 class ScheduleCheckResult(BaseModel):
     available: bool
     explanation: str
@@ -54,40 +50,32 @@ def _flask_app():
     return _application
 
 
-def _trip_dicts(travel: list[TravelTrip]) -> list[dict]:
-    dumped = []
-    for trip in travel:
-        if isinstance(trip, TravelTrip):
-            dumped.append(trip.model_dump())
-        else:
-            dumped.append(trip)
-    return dumped
-
-
 @mcp.tool(
     name="check_volunteer_schedule",
     description=(
-        "Decide whether one volunteer can take one request without a schedule conflict. "
-        "Compares approved commitments with the trip minutes supplied in travel. "
-        "Each trip has from_place_id, to_place_id, and minutes. "
-        "Does not call Google Maps and does not approve or reject the request."
+        "Check whether one volunteer can work a timeslot on a date at the "
+        "client's saved place. Arguments are date, timeslot (HH:MM-HH:MM), "
+        "client_id, and volunteer_id. Uses that volunteer's approved tasks "
+        "and Google Maps travel from the previous task to the client and "
+        "from the client to the next task. Does not take a request id or "
+        "precomputed minutes, and does not create or change a request."
     ),
 )
 def check_volunteer_schedule(
-    volunteer_id: int,
-    request_id: int,
-    travel: list[TravelTrip],
+    date: str, timeslot: str, client_id: int, volunteer_id: int
 ) -> ScheduleCheckResult:
     try:
         with _flask_app().app_context():
             try:
-                result = CheckVolunteerSchedule().execute(
-                    volunteer_id, request_id, _trip_dicts(travel)
+                result = CheckVolunteerSchedule(travel_minutes=travel_minutes).execute(
+                    client_id,
+                    volunteer_id,
+                    {"date": date, "timeslot": timeslot},
                 )
             finally:
                 db.session.remove()
-    except AppError as error:
-        raise ToolError(error.message) from error
+    except (AppError, TravelTimeUnavailable) as error:
+        raise ToolError(str(error)) from error
     return ScheduleCheckResult(**result)
 
 

@@ -11,7 +11,7 @@ The application follows a client-server architecture:
 - **Relational Database:** Microsoft SQL Server hosted on Somee.com
 - **Vector Database:** separate vector storage for semantic search and RAG
 - **AI Matching:** background Deep Agent
-- **External Integrations:** Tavily MCP and Google Maps Grounding Lite MCP
+- **External Integrations:** Tavily MCP and Google Maps MCP
 
 The system is designed to remain simple enough for a small academic project while demonstrating the architectural concepts required by the course.
 
@@ -48,11 +48,13 @@ The system is designed to remain simple enough for a small academic project whil
                                   ▼
                               Deep Agent
                                   │
-          ┌───────────────┬───────┴────────┬──────────────────┐
-          ▼               ▼                ▼                  ▼
- get_volunteer_   check_volunteer_   Google Maps        Tavily
-    history          schedule        Grounding Lite       MCP
-                                     MCP
+          ┌──────────┬────────────┼────────────┬──────────────┐
+          ▼          ▼            ▼            ▼              ▼
+     search_    get_volunteer_ check_volunteer_ get_volunteer_ Tavily
+     volunteers    details        schedule         history      MCP
+                                     │
+                                     ▼
+                               Google Maps MCP
 ```
 
 ---
@@ -328,38 +330,43 @@ The AI Volunteer Matching Agent runs as a separate background process. It orches
 
 The process is:
 
-1. A client creates a volunteering request through React and Flask.
-2. Flask persists the request with the existing command and Event Sourcing flow.
-3. Structured filtering keeps candidates that match category, general availability, and the other search criteria already stored by the application.
-4. The agent uses RAG and the vector database to judge semantic relevance.
-5. The agent calls `get_volunteer_history` for completed work, categories, and participation statistics.
-6. The agent calls Google Maps Grounding Lite MCP for the travel distances and estimated travel times it needs.
-7. The agent passes those travel times to `check_volunteer_schedule`, which checks conflicts with existing `APPROVED` commitments.
-8. The agent calls Tavily MCP only when it needs external, up-to-date information.
-9. The agent ranks eligible volunteers by semantic relevance, relevant experience, geographical suitability, and scheduling feasibility.
-10. The agent keeps at most six volunteers, highest match score first.
-11. The agent writes a reasoned report for those recommendations.
-12. The backend stores the results. The frontend reads them later. Matching is not done inside the HTTP request that created the volunteering request.
+1. A client searches for volunteers and may include a date and start time.
+2. The backend validates the search and gives the agent the authenticated client id.
+3. The agent calls `search_volunteers`.
+4. When the search includes a date and start time, the agent calls `check_volunteer_schedule`.
+5. That tool calls Google Maps MCP for the travel times it needs.
+6. The agent combines the structured search with the schedule result.
+7. The agent uses semantic search, `get_volunteer_history`, `get_volunteer_details`, and Tavily when relevant.
+8. The agent returns at most six volunteers and a short explanation for each.
+9. The frontend shows three volunteers, then **Show More** for the rest.
+10. A `PENDING` volunteering request is created only after the client selects a volunteer and submits.
+11. The selected volunteer approves or rejects the request.
 
-The volunteer still approves or rejects the request.
+The agent does not read the database except through these tools, and it does not send email.
 
 ---
 
 # MCP
 
-The project develops exactly two custom MCP tools. Two external MCP services are used as well. Google Places Autocomplete in the React app is separate: it selects and stores a Place ID for a user or request. It is not one of these tools.
+The project develops four custom MCP tools on one server. Two external MCP services are used as well. Google Places Autocomplete in the React app is separate: it selects and stores a Place ID for a user. It is not one of these tools. `semantic_volunteer_search` is a function of the agent, not an MCP tool.
+
+## `search_volunteers`
+
+This tool runs the existing structured volunteer search. It does not call Google and does not create a request.
+
+## `get_volunteer_details`
+
+This tool returns the public profile for one or more volunteer ids. It reuses the existing details query.
 
 ## `check_volunteer_schedule`
 
-This custom tool decides whether a volunteer can do the requested task without a schedule conflict.
+This tool runs during search, before a volunteering request exists.
 
-It looks at existing `APPROVED` commitments, including start times and durations. When the volunteer has no earlier task that matters, it uses the volunteer's home location. For back-to-back tasks, it considers travel from the previous task location to the requested task, and whether the volunteer can still reach the next approved task on time.
+It receives `date`, `timeslot`, `client_id`, and `volunteer_id`. It does not read a shared client id, and it does not accept a request id or travel minutes. The task place is the client's saved Place ID.
 
-Travel times are an input. The Deep Agent obtains them from Google Maps Grounding Lite and passes them in. This tool does not call Google Maps.
+It reads weekly availability and `APPROVED` requests through the existing query and repository layers. A timeslot outside the weekly window, or already overlapping an approved task, is rejected before any Google call. When a neighboring approved task exists, the tool calls Google Maps for the drive from the earlier task to the client and from the client to the later task. The timeslot is rejected when a drive runs into that task's finish or start. A missing travel time is not treated as zero minutes.
 
-It returns a structured result: whether the volunteer is available, and an explanation of any conflict.
-
-The Flask backend still enforces request validation and status changes. This tool does not approve a request.
+The tool does not create or change a request. There is no domain event.
 
 ## `get_volunteer_history`
 
@@ -372,33 +379,31 @@ This custom tool reads a volunteer's history from existing records:
 
 The agent combines that structured history with RAG. The tool does not perform semantic search itself.
 
-## Google Maps Grounding Lite MCP
+## Google Maps MCP
 
 This is Google's official MCP service, not a tool written for this project.
 
 - Endpoint: `https://mapstools.googleapis.com/mcp`
-- The Deep Agent calls it at runtime with `compute_routes`.
-- `compute_routes` accepts an origin and a destination. Each waypoint may be an address, latitude and longitude, or a Place ID. Official documentation confirms direct Place ID support. Stored Place IDs from profiles and requests can be used where a waypoint is required.
-- The agent chooses the routes: home to the task when there is no preceding task, previous task to the requested task, and the requested task to the next approved task when that next task exists.
-- The agent then passes the travel times to `check_volunteer_schedule`. The map service and the schedule tool stay separate.
-- `compute_routes` returns route distance and duration for driving or walking. Google's documentation states that Grounding Lite does not provide real-time traffic, turn-by-turn directions, or navigation. Do not treat the duration as a live-traffic or future-departure prediction.
-- The Python agent uses a Google Cloud API key from the environment variable `GOOGLE_MAPS_MCP_API_KEY`. The key is not a Cursor MCP connection. The Maps Grounding Lite API must be enabled on that Google Cloud project.
-- Google's current Essentials price list gives Maps Grounding Lite (SKU `8CD0-1602-5324`) 10,000 free requests per month, then usage-based billing. The first paid band is $7 per 10,000 requests. Pricing and terms can change; confirm them on Google's pricing page before relying on a bill.
+- `check_volunteer_schedule` calls `compute_routes`. The agent does not call it for this check.
+- `compute_routes` accepts an origin and a destination. Each waypoint may be an address, latitude and longitude, or a Place ID. This tool sends the stored Place IDs and uses the default travel mode, driving.
+- `compute_routes` returns route distance and duration. Google's documentation states that this service does not provide real-time traffic, turn-by-turn directions, or navigation. Do not treat the duration as a live-traffic or future-departure prediction.
+- The API key is `GOOGLE_MAPS_MCP_API_KEY`. The key is not a Cursor MCP connection. The Maps API must be enabled on that Google Cloud project.
+- Google's current Essentials price list gives this service (SKU `8CD0-1602-5324`) 10,000 free requests per month, then usage-based billing. The first paid band is $7 per 10,000 requests. Pricing and terms can change; confirm them on Google's pricing page before relying on a bill.
 
 ## Tavily MCP
 
-Tavily is an external web-search MCP service. The agent may call it when matching needs additional up-to-date information. It is not one of the two custom tools.
+Tavily is an external web-search MCP service. The agent may call it when matching needs additional up-to-date information. It is not one of the four custom tools.
 
 ---
 
 # Matching responsibilities
 
-- **Google Maps Grounding Lite MCP** supplies distance and travel time.
-- **Deep Agent** runs the workflow above, calls the external services, passes travel times into `check_volunteer_schedule`, ranks candidates, keeps at most six matches, and writes the explanations.
-- **`check_volunteer_schedule`** judges schedule feasibility from commitments plus the travel times it was given. It does not call Google.
-- **`get_volunteer_history`** returns structured history.
-- **Flask** stores requests and matching results, exposes the APIs, and enforces business rules and status transitions.
-- **React** shows the top three stored matches first. **Show More** reveals the rest, and only when more than three matches were stored. The client cannot see more than the six the agent saved. Fewer than six eligible volunteers means fewer rows, in the agent's order.
+- **Google Maps MCP** supplies distance and travel time when `check_volunteer_schedule` calls it.
+- **Deep Agent** runs the workflow above, calls the custom tools, ranks candidates, and returns at most six volunteers with explanations.
+- **`check_volunteer_schedule`** judges who can reach the client at the searched time. It calls Google Maps. It does not take a request id.
+- **`search_volunteers`**, **`get_volunteer_details`**, and **`get_volunteer_history`** are the other custom tools. They are not implemented yet.
+- **Flask** validates the signed-in client, stores requests, and enforces status changes. The agent does not run SQL itself.
+- **React** shows the top three returned volunteers first. **Show More** reveals the rest, and only when more than three were returned. A request is created only after the client selects a volunteer.
 
 ---
 
@@ -462,5 +467,5 @@ The project follows several principles:
 - Represent important state changes as events.
 - Perform structured filtering before AI matching.
 - Use RAG only where semantic matching is useful.
-- Use the two custom MCP tools and the two external MCP services for matching.
+- Use the four custom MCP tools and the two external MCP services for matching. The schedule tool is the one that calls Google Maps.
 - Keep the project architecture understandable and suitable for the limited project scope.

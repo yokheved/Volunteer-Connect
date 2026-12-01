@@ -33,10 +33,12 @@ Status:
 - COMPLETED
 
 ## AI matching
-- A background Deep Agent ranks eligible volunteers and stores at most six matches, highest score first.
-- The agent uses RAG, `get_volunteer_history`, `check_volunteer_schedule`, Google Maps Grounding Lite, and Tavily when needed.
-- The agent does not approve or reject requests and does not send email.
-- The client UI shows the first three stored matches, then **Show More** for any remaining matches.
+- A background Deep Agent ranks eligible volunteers during search and returns at most six, highest score first.
+- The agent uses RAG, `search_volunteers`, `get_volunteer_details`, `get_volunteer_history`, `check_volunteer_schedule`, and Tavily when needed.
+- `check_volunteer_schedule` runs during search, before a request exists. Each call passes the date, timeslot, client id, and volunteer id. It calls Google Maps for travel time. It does not take a request id.
+- The agent returns at most six volunteers. It does not approve or reject requests and does not send email.
+- The client UI shows the first three volunteers, then **Show More** for any remaining volunteers.
+- A volunteering request is created only after the client selects a volunteer.
 
 ## Non-functional
 - The backend writes request, application, and error logs to rotating files.

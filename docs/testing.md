@@ -288,14 +288,13 @@ The Deep Agent should be tested at the workflow level.
 
 A matching test can verify that the agent:
 
-1. Receives a volunteering request.
-2. Uses structured candidate filtering.
-3. Retrieves semantic context through RAG.
-4. Evaluates candidate information.
-5. Calls `get_volunteer_history` and, when travel time is required, Google Maps Grounding Lite and then `check_volunteer_schedule`.
-6. Produces at most six ranked matching results.
-7. Stores the matching report.
-8. Does not approve the request and does not send email.
+1. Receives the authenticated client and the search parameters.
+2. Calls `search_volunteers`.
+3. Calls `check_volunteer_schedule` when the search has a date and start time.
+4. Uses semantic context through RAG when relevant.
+5. Calls `get_volunteer_history` and `get_volunteer_details` when relevant.
+6. Returns at most six ranked volunteers.
+7. Does not create, approve, or reject a request and does not send email.
 
 AI-generated wording should not be tested using exact string equality.
 
@@ -307,9 +306,11 @@ Tests should focus on expected structure and workflow behavior.
 
 ## check_volunteer_schedule
 
-Tests should verify that the tool uses approved commitments and travel times passed in by the agent, and that it explains a conflict when one exists.
+Tests should verify that the tool takes `date`, `timeslot`, `client_id`, and `volunteer_id`, and that it does not require a request id or a shared client id.
 
-Google Maps is not called from this tool. Automated tests should pass travel times in directly.
+A timeslot outside weekly availability, or overlapping an approved task, is rejected before any travel lookup. Travel from the previous approved task to the client, and from the client to the next approved task, comes from an injected function in automated tests. A missing travel time is not treated as zero minutes. The tool does not change request status and does not record a domain event.
+
+Google Maps is not called from automated tests. A manual Inspector check runs `mcp dev agent/mcp_server.py` from `backend`, connects the server, and calls the tool with a date, a timeslot, a client id, and a volunteer id. That call needs `GOOGLE_MAPS_MCP_API_KEY`.
 
 ---
 
@@ -319,9 +320,9 @@ Tests should verify that completed tasks and participation statistics come from 
 
 ---
 
-## Google Maps Grounding Lite and Tavily
+## Google Maps and Tavily
 
-Automated tests should mock both external MCP services. Tests should not call Google or Tavily on every run.
+Automated tests should mock both external MCP services. The schedule tool's travel time is injected in tests. Tests should not call Google or Tavily on every run.
 
 ---
 
