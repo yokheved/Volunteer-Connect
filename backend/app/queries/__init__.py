@@ -1,3 +1,4 @@
+from app.queries.check_volunteer_schedule import CheckVolunteerSchedule
 from app.queries.get_user_profile import GetUserProfile
 from app.queries.get_volunteer import GetVolunteer
 from app.queries.get_volunteer_availability import GetVolunteerAvailability
@@ -18,4 +19,5 @@ __all__ = [
     "GetVolunteerCategories",
     "GetVolunteerAvailability",
     "SearchVolunteers",
+    "CheckVolunteerSchedule",
 ]

@@ -7,3 +7,4 @@ pyodbc>=5.0
 marshmallow>=3.21
 pytest>=8.0
 Werkzeug>=3.0
+mcp[cli]>=2.3,<3
