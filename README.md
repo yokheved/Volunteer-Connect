@@ -450,13 +450,17 @@ Four custom MCP tools are developed for the project: `search_volunteers`, `get_v
 The project exposes four custom MCP tools from one MCP server. Semantic matching stays in the RAG layer. `check_volunteer_schedule` calls Google Maps for travel time.
 
 ```text
-search_volunteers(...)
+search_volunteers(client_id, category, date, start_time, radius_km)
 get_volunteer_details(...)
 check_volunteer_schedule(date, timeslot, client_id, volunteer_id)
 get_volunteer_history(...)
 ```
 
-`search_volunteers` applies the same structured filters as volunteer search. `get_volunteer_details` returns the public profile for one or more volunteers. `get_volunteer_history` returns completed tasks, categories, relevant experience, and participation statistics from existing records.
+`search_volunteers` calls the existing volunteer search. `category` is optional. `date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all, and they only check the volunteer's declared weekly window. `radius_km` is optional, from 1 to 100. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search. There is no request id and no coordinate argument. The call does not create or change a request.
+
+Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
+
+`get_volunteer_details` returns the public profile for one or more volunteers. `get_volunteer_history` returns completed tasks, categories, relevant experience, and participation statistics from existing records.
 
 `check_volunteer_schedule` runs during search, before a volunteering request exists. Each call names the date, the timeslot (`HH:MM-HH:MM`), the client, and the volunteer. There is no shared client id and no request id. The place is the client's saved Place ID. The tool rejects a timeslot that overlaps one of that volunteer's approved tasks. When another approved task ends just before the slot, it calls Google Maps for the drive from that task to the client and rejects the slot if the drive runs into the earlier finish. When another approved task starts just after the slot, it calls Google Maps for the drive from the client to that task and rejects the slot if the drive runs into the later start. A missing travel time is not treated as zero. The tool does not create or change a request.
 

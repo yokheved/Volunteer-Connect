@@ -304,6 +304,16 @@ Tests should focus on expected structure and workflow behavior.
 
 # MCP Tool Tests
 
+## search_volunteers
+
+Tests should verify that the tool takes `client_id` and optional `category`, `date`, `start_time`, and `radius_km`. It does not take a request id, a shared client id, or coordinates.
+
+An unfiltered search returns the volunteers and leaves out a client who is also a volunteer. A missing user is not found. A user without the CLIENT role is rejected. Filters that match nobody return an empty list. Results omit email, phone, street, Place ID, and coordinates.
+
+`radius_km` is passed to the existing search with the client's stored coordinates. A radius outside 1–100 is rejected. A radius with no stored coordinates returns an error and does not search. A date without a start time is returned as a tool error. The call does not record a domain event.
+
+`date` and `start_time` only check the volunteer's declared weekly window. The MCP server stays closed until the backend binds the tool call to the authenticated client.
+
 ## check_volunteer_schedule
 
 Tests should verify that the tool takes `date`, `timeslot`, `client_id`, and `volunteer_id`, and that it does not require a request id or a shared client id.

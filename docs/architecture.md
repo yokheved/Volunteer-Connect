@@ -352,7 +352,13 @@ The project develops four custom MCP tools on one server. Two external MCP servi
 
 ## `search_volunteers`
 
-This tool runs the existing structured volunteer search. It does not call Google and does not create a request.
+This tool runs the existing structured volunteer search. Arguments are `client_id` and optional `category`, `date` (`YYYY-MM-DD`), `start_time` (`HH:MM`), and `radius_km` (1–100). There is no shared client id, no request id, and no latitude or longitude argument. It does not call Google and does not create a request.
+
+`date` and `start_time` are sent together or not at all. That pair only checks the volunteer's declared weekly window. Approved tasks, the timeslot length, and travel time stay in `check_volunteer_schedule`.
+
+When `radius_km` is omitted, there is no geographic filter. When it is present, the tool loads the client's stored latitude and longitude and passes those coordinates with the radius into the existing search. If the client has no stored coordinates, the tool returns an error and does not search.
+
+Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
 
 ## `get_volunteer_details`
 
@@ -401,7 +407,8 @@ Tavily is an external web-search MCP service. The agent may call it when matchin
 - **Google Maps MCP** supplies distance and travel time when `check_volunteer_schedule` calls it.
 - **Deep Agent** runs the workflow above, calls the custom tools, ranks candidates, and returns at most six volunteers with explanations.
 - **`check_volunteer_schedule`** judges who can reach the client at the searched time. It calls Google Maps. It does not take a request id.
-- **`search_volunteers`**, **`get_volunteer_details`**, and **`get_volunteer_history`** are the other custom tools. They are not implemented yet.
+- **`search_volunteers`** runs the structured search, including the weekly availability check and an optional radius from the client's stored coordinates. It does not call Google.
+- **`get_volunteer_details`** and **`get_volunteer_history`** are the other custom tools. They are not implemented yet.
 - **Flask** validates the signed-in client, stores requests, and enforces status changes. The agent does not run SQL itself.
 - **React** shows the top three returned volunteers first. **Show More** reveals the rest, and only when more than three were returned. A request is created only after the client selects a volunteer.
 

@@ -11,12 +11,14 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from agent.maps_client import travel_minutes
-from app.errors import AppError
+from app.errors import AppError, ValidationError
 from app.extensions import db
+from app.persistence.user_repository import UserRepository
 from app.queries.check_volunteer_schedule import (
     CheckVolunteerSchedule,
     TravelTimeUnavailable,
 )
+from app.queries.search_volunteers import SearchVolunteers
 
 mcp = MCPServer("volunteer-connect")
 # Names only. mcp dev passes these through cmd.exe, which treats < and > as redirection.
@@ -39,6 +41,10 @@ _application = None
 class ScheduleCheckResult(BaseModel):
     available: bool
     explanation: str
+
+
+class VolunteerSearchResult(BaseModel):
+    volunteers: list[dict]
 
 
 def _flask_app():
@@ -77,6 +83,72 @@ def check_volunteer_schedule(
     except (AppError, TravelTimeUnavailable) as error:
         raise ToolError(str(error)) from error
     return ScheduleCheckResult(**result)
+
+
+@mcp.tool(
+    name="search_volunteers",
+    description=(
+        "Search volunteers for one client. Arguments are client_id and "
+        "optional category, date (YYYY-MM-DD), start_time (HH:MM), and "
+        "radius_km (1-100). Date and start_time must be sent together and "
+        "only check the volunteer's weekly window. radius_km uses the "
+        "client's stored coordinates and is omitted when there is no "
+        "geographic filter. Does not take a request id or coordinates, does "
+        "not call Google, and does not create or change a request. client_id "
+        "is not proof of the caller. The server stays closed until the "
+        "backend binds the call to the authenticated client."
+    ),
+)
+def search_volunteers(
+    client_id: int,
+    category: str | None = None,
+    date: str | None = None,
+    start_time: str | None = None,
+    radius_km: float | None = None,
+) -> VolunteerSearchResult:
+    try:
+        with _flask_app().app_context():
+            try:
+                result = SearchVolunteers().execute(
+                    client_id,
+                    _search_filters(
+                        client_id, category, date, start_time, radius_km
+                    ),
+                )
+            finally:
+                db.session.remove()
+    except AppError as error:
+        raise ToolError(str(error)) from error
+    return VolunteerSearchResult(**result)
+
+
+def _search_filters(
+    client_id: int,
+    category: str | None,
+    date: str | None,
+    start_time: str | None,
+    radius_km: float | None,
+) -> dict:
+    filters = {}
+    for key, value in (
+        ("category", category),
+        ("date", date),
+        ("start_time", start_time),
+    ):
+        text = (value or "").strip()
+        if text:
+            filters[key] = text
+    if radius_km is None:
+        return filters
+
+    client = UserRepository().get_by_id(client_id)
+    if client is not None and (client.latitude is None or client.longitude is None):
+        raise ValidationError("The client has no stored coordinates")
+    if client is not None:
+        filters["latitude"] = str(client.latitude)
+        filters["longitude"] = str(client.longitude)
+        filters["radius_km"] = str(radius_km)
+    return filters
 
 
 if __name__ == "__main__":
