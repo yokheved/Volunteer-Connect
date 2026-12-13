@@ -314,6 +314,12 @@ An unfiltered search returns the volunteers and leaves out a client who is also 
 
 `date` and `start_time` only check the volunteer's declared weekly window. The MCP server stays closed until the backend binds the tool call to the authenticated client.
 
+## get_volunteer_details
+
+Tests should verify that the tool takes `client_id` and `volunteer_ids`, both required, and no request id.
+
+Profiles come back in the order of `volunteer_ids`, and a repeated id is returned once. Profiles omit email, phone, street, Place ID, and coordinates. A missing user is not found. A user without the CLIENT role is rejected. An unknown id, or a user who is not a volunteer, fails the call with "Volunteer not found". An empty list is a tool error. The call does not record a domain event.
+
 ## check_volunteer_schedule
 
 Tests should verify that the tool takes `date`, `timeslot`, `client_id`, and `volunteer_id`, and that it does not require a request id or a shared client id.

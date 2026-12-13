@@ -18,6 +18,7 @@ from app.queries.check_volunteer_schedule import (
     CheckVolunteerSchedule,
     TravelTimeUnavailable,
 )
+from app.queries.get_volunteer_details import GetVolunteerDetails
 from app.queries.search_volunteers import SearchVolunteers
 
 mcp = MCPServer("volunteer-connect")
@@ -44,6 +45,10 @@ class ScheduleCheckResult(BaseModel):
 
 
 class VolunteerSearchResult(BaseModel):
+    volunteers: list[dict]
+
+
+class VolunteerDetailsResult(BaseModel):
     volunteers: list[dict]
 
 
@@ -120,6 +125,40 @@ def search_volunteers(
     except AppError as error:
         raise ToolError(str(error)) from error
     return VolunteerSearchResult(**result)
+
+
+@mcp.tool(
+    name="get_volunteer_details",
+    description=(
+        "Return the public profile of one or more volunteers for one client. "
+        "Arguments are client_id and volunteer_ids, the ids the agent already "
+        "holds from its search. Each profile has id, name, city and country, "
+        "categories, about_me, and weekly availability, in the order of "
+        "volunteer_ids with duplicates returned once. An id that is not a "
+        "volunteer fails the whole call. Does not take a request id and does "
+        "not create or change a request. client_id is not proof of the "
+        "caller. The server stays closed until the backend binds the call to "
+        "the authenticated client."
+    ),
+)
+def get_volunteer_details(
+    client_id: int, volunteer_ids: list[int]
+) -> VolunteerDetailsResult:
+    if not volunteer_ids:
+        raise ToolError("volunteer_ids must contain at least one id")
+    try:
+        with _flask_app().app_context():
+            try:
+                query = GetVolunteerDetails()
+                volunteers = [
+                    query.execute(client_id, volunteer_id)
+                    for volunteer_id in dict.fromkeys(volunteer_ids)
+                ]
+            finally:
+                db.session.remove()
+    except AppError as error:
+        raise ToolError(str(error)) from error
+    return VolunteerDetailsResult(volunteers=volunteers)
 
 
 def _search_filters(

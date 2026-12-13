@@ -417,7 +417,9 @@ Checking that the user exists and has the CLIENT role does not prove the caller 
 
 ## `get_volunteer_details`
 
-The agent uses this tool for the public profile of one or more volunteers. It reuses the existing volunteer details query.
+The agent uses this tool for the public profile of one or more volunteers. Arguments are `client_id` and `volunteer_ids`, the ids the agent already holds from its search. It reuses the existing volunteer details query, so each profile matches what a client sees on the volunteer profile page: name, city and country, categories, About Me, and weekly availability.
+
+Profiles follow the order of `volunteer_ids`, and a repeated id is returned once. An empty list, or an id that is missing or not a volunteer, returns an error. The tool does not call Google and does not create or change a request. The client binding note for `search_volunteers` applies here too.
 
 ## `check_volunteer_schedule`
 
