@@ -280,21 +280,30 @@ Testing does not require an exact AI response string.
 
 The important behavior is that relevant information is retrieved and supplied to the matching process.
 
+Automated RAG tests use a fake embedder and a fake vector store, so they need neither Ollama nor Supabase. They should verify that:
+
+- Every stored entry carries its `volunteer_id`, type, and category.
+- A `UserRegistered` or `UserProfileUpdated` event with About Me replaces `vol-{id}-about`.
+- A `VolunteerRequestCompleted` event adds `vol-{id}-task-{request_id}`.
+- When indexing fails, the last indexed event does not move, and the event is indexed on the next round.
+- A search returns only entries of the given candidates and leaves out the excluded entries.
+
 ---
 
 # Deep Agent Tests
 
 The Deep Agent should be tested at the workflow level.
 
-A matching test can verify that the agent:
+Automated agent tests use fake MCP tools, a fake embedder, and a fake LLM. A matching test can verify that the agent:
 
-1. Receives the authenticated client and the search parameters.
-2. Calls `search_volunteers`.
-3. Calls `check_volunteer_schedule` when the search has a date and start time.
-4. Uses semantic context through RAG when relevant.
-5. Calls `get_volunteer_history` and `get_volunteer_details` when relevant.
-6. Returns at most six ranked volunteers.
-7. Does not create, approve, or reject a request and does not send email.
+1. Claims a `QUEUED` matching request, and two workers never claim the same one.
+2. Calls `search_volunteers` with the client and the search parameters, and returns "no matches" when it finds nobody.
+3. Runs three semantic rounds, each leaving out the entries already found, and stops early when a round returns nothing.
+4. Sorts volunteers by the average score of their entries, with 0 for a volunteer with no entry.
+5. Calls `check_volunteer_schedule` down the sorted list and stops when seven pass or the list ends. A volunteer with no entry is not checked while enough others remain, and is checked when the agent would otherwise fall short.
+6. Sends the LLM, for each volunteer, the three best entries, the scores of the other completed tasks, the About Me, the profile, and the schedule result.
+7. Accepts an LLM answer only with ids that were sent, no duplicates, six results when seven were sent, and all of them when fewer were sent. An answer that excludes more than one, or excludes when fewer than seven were sent, fails the matching request.
+8. Does not create, approve, or reject a volunteering request and does not send email.
 
 AI-generated wording should not be tested using exact string equality.
 
@@ -321,12 +330,6 @@ Tests should verify that the tool takes `date`, `timeslot`, `client_id`, and `vo
 A timeslot outside weekly availability, or overlapping an approved task, is rejected before any travel lookup. Travel from the previous approved task to the client, and from the client to the next approved task, comes from an injected function in automated tests. A missing travel time is not treated as zero minutes. The tool does not change request status and does not record a domain event.
 
 Google Maps is not called from automated tests. A manual Inspector check runs `mcp dev agent/mcp_server.py` from `backend`, connects the server, and calls the tool with a date, a timeslot, a client id, and a volunteer id. That call needs `GOOGLE_MAPS_MCP_API_KEY`.
-
----
-
-## get_volunteer_history
-
-Tests should verify that completed tasks and participation statistics come from existing records.
 
 ---
 

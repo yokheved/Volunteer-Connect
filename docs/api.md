@@ -385,7 +385,7 @@ A missing, invalid, expired, or revoked token returns `401`. A user without the 
 
 The initial search uses structured application data.
 
-AI matching may further evaluate suitable candidates later. When the search includes a date and start time, the agent can call `check_volunteer_schedule`. This endpoint does not run AI matching and does not call Google.
+AI matching runs separately, through [Create Matching Request](#create-matching-request). This endpoint does not run AI matching and does not call Google.
 
 Requires the CLIENT role.
 
@@ -688,36 +688,67 @@ The `status`, `from` and `to` parameters and their validation are the same as in
 
 # AI Matching
 
-## Get Matching Results
+These endpoints are planned. Matching runs in the agent process, not inside the HTTP request, so the client creates a matching request and then polls it by id. Several matching requests can run at the same time.
+
+## Create Matching Request
 
 ```http
-GET /api/requests/{request_id}/matches
+POST /api/matching
 ```
 
-Returns volunteers ranked by the Deep Agent during search. A volunteering request does not have to exist yet. Saving this list, and this endpoint, are later work. The schedule tool does not write these rows.
-
-The agent returns at most six volunteers, ordered by match score from highest to lowest. If fewer volunteers are eligible, the array is shorter.
-
-The React screen shows the first three matches. **Show More** reveals the remaining stored matches, and only when the array has more than three. That limit of three is a presentation choice. The API still returns the full stored list, up to six.
-
-Example response:
+CLIENT role required. The client id comes from the JWT.
 
 ```json
 {
-  "request_id": 27,
-  "matches": [
-    {
-      "volunteer_id": 12,
-      "match_score": 91,
-      "report": "Volunteer is available and has relevant experience."
-    }
-  ]
+  "category": "Shopping",
+  "description": "Help my 85-year-old mother with grocery shopping. She needs someone patient.",
+  "date": "2027-01-12",
+  "start_time": "10:00",
+  "duration": 2,
+  "radius_km": 10
 }
 ```
 
-The endpoint retrieves stored matching results.
+`category` and `description` are required. `date`, `start_time`, and `duration` are sent together or not at all. `radius_km` is optional, from 1 to 100.
 
-It does not perform the entire AI matching process synchronously as part of the HTTP request. It does not approve or reject the volunteering request.
+Response `201`:
+
+```json
+{ "id": 41, "status": "QUEUED" }
+```
+
+The request records a `MatchingRequested` event.
+
+## Get Matching Request
+
+```http
+GET /api/matching/{id}
+```
+
+Only the client who created the matching request may read it; anyone else gets `404`.
+
+While the agent works, `status` is `QUEUED` or `PROCESSING` and `result` is `null`. When it finishes:
+
+```json
+{
+  "id": 41,
+  "status": "DONE",
+  "result": [
+    {
+      "volunteer_id": 12,
+      "score": 92,
+      "explanation": "Has experience helping older people with shopping and errands."
+    }
+  ],
+  "error": null
+}
+```
+
+`result` has at most six volunteers, best first, and is empty when nobody matched. When the agent fails, `status` is `FAILED` and `error` says why.
+
+The React screen shows the first three volunteers. **Show More** reveals the rest, and only when there are more than three. That limit of three is a presentation choice; the API returns the whole list.
+
+These endpoints do not create, approve, or reject a volunteering request.
 
 ---
 
