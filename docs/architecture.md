@@ -362,11 +362,7 @@ Checking that the user exists and has the CLIENT role does not prove the caller 
 
 ## `get_volunteer_details`
 
-This tool returns the public profile for one or more volunteer ids. Arguments are `client_id` and `volunteer_ids`. The ids are ones the agent already holds, mainly from semantic search. It reuses the existing details query behind `GET /api/volunteers/{volunteer_id}`, once per id.
-
-Each profile has the id, name, city and country, categories, About Me, and weekly availability. It has no email, phone, street, Place ID, or coordinates. Profiles follow the order of `volunteer_ids`, and a repeated id is returned once. An empty list, or an id that is missing or not a volunteer, fails the whole call. The tool does not call Google and does not create or change a request.
-
-The same client binding applies as for `search_volunteers`: `client_id` is not proof of the caller, and the MCP server stays closed until the backend binds the call to the authenticated client.
+This tool returns the public profile for one or more volunteer ids. It reuses the existing details query.
 
 ## `check_volunteer_schedule`
 
@@ -412,8 +408,7 @@ Tavily is an external web-search MCP service. The agent may call it when matchin
 - **Deep Agent** runs the workflow above, calls the custom tools, ranks candidates, and returns at most six volunteers with explanations.
 - **`check_volunteer_schedule`** judges who can reach the client at the searched time. It calls Google Maps. It does not take a request id.
 - **`search_volunteers`** runs the structured search, including the weekly availability check and an optional radius from the client's stored coordinates. It does not call Google.
-- **`get_volunteer_details`** returns the public profile for volunteer ids the agent already holds. It does not call Google.
-- **`get_volunteer_history`** is the remaining custom tool. It is not implemented yet.
+- **`get_volunteer_details`** and **`get_volunteer_history`** are the other custom tools. They are not implemented yet.
 - **Flask** validates the signed-in client, stores requests, and enforces status changes. The agent does not run SQL itself.
 - **React** shows the top three returned volunteers first. **Show More** reveals the rest, and only when more than three were returned. A request is created only after the client selects a volunteer.
 

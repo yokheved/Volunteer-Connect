@@ -451,7 +451,7 @@ The project exposes four custom MCP tools from one MCP server. Semantic matching
 
 ```text
 search_volunteers(client_id, category, date, start_time, radius_km)
-get_volunteer_details(client_id, volunteer_ids)
+get_volunteer_details(...)
 check_volunteer_schedule(date, timeslot, client_id, volunteer_id)
 get_volunteer_history(...)
 ```
@@ -460,9 +460,7 @@ get_volunteer_history(...)
 
 Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
 
-`get_volunteer_details` returns the public profile for one or more volunteer ids the agent already holds, mainly from semantic search. It reuses the query behind `GET /api/volunteers/{volunteer_id}`: name, city and country, categories, About Me, and weekly availability, with no email, phone, street, Place ID, or coordinates. Profiles follow the order of `volunteer_ids`, and a repeated id is returned once. An empty list, or an id that is missing or not a volunteer, fails the call. The same client binding note applies as for `search_volunteers`.
-
-`get_volunteer_history` returns completed tasks, categories, relevant experience, and participation statistics from existing records.
+`get_volunteer_details` returns the public profile for one or more volunteers. `get_volunteer_history` returns completed tasks, categories, relevant experience, and participation statistics from existing records.
 
 `check_volunteer_schedule` runs during search, before a volunteering request exists. Each call names the date, the timeslot (`HH:MM-HH:MM`), the client, and the volunteer. There is no shared client id and no request id. The place is the client's saved Place ID. The tool rejects a timeslot that overlaps one of that volunteer's approved tasks. When another approved task ends just before the slot, it calls Google Maps for the drive from that task to the client and rejects the slot if the drive runs into the earlier finish. When another approved task starts just after the slot, it calls Google Maps for the drive from the client to that task and rejects the slot if the drive runs into the later start. A missing travel time is not treated as zero. The tool does not create or change a request.
 
