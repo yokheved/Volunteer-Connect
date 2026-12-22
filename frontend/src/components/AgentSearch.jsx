@@ -9,6 +9,7 @@ import {
   MATCHING_RADIUS_OPTIONS,
   MAX_DURATION_HOURS,
   loadMatchingId,
+  matchLevel,
   saveMatchingId,
 } from "../utils/matching";
 import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
@@ -189,33 +190,75 @@ export default function AgentSearch({
             search.
           </p>
         ) : null}
-        {shown?.map((item, index) => (
-          <article className="search-result" key={item.volunteer_id}>
-            <div className="match-heading">
-              <h2>
-                {index + 1}. {item.volunteer.name}
-              </h2>
-              <span className="match-score" title="Match score from the agent">
-                {item.score}
-              </span>
-            </div>
-            <p>{item.volunteer.address}</p>
-            <p className="match-explanation">{item.explanation}</p>
-            <p>{item.volunteer.categories.join(", ")}</p>
-            <div className="button-row">
-              <button type="button" onClick={() => onRequestVolunteer(item.volunteer)}>
-                Request
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => onViewVolunteer(item.volunteer_id)}
-              >
-                View profile
-              </button>
-            </div>
-          </article>
-        ))}
+        {shown && shown.length ? (
+          <div className="match-table-wrap">
+            <table className="match-table">
+              <caption>
+                Volunteers ranked by the agent, best match first. The match level is the
+                agent&apos;s score out of 100.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Volunteer</th>
+                  <th scope="col">Match level</th>
+                  <th scope="col">Why this volunteer</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((item, index) => {
+                  const level = matchLevel(item.score);
+                  return (
+                    <tr key={item.volunteer_id}>
+                      <td data-label="Rank" className="match-rank">
+                        {index + 1}
+                      </td>
+                      <td data-label="Volunteer">
+                        <strong>{item.volunteer.name}</strong>
+                        <span className="match-sub">{item.volunteer.address}</span>
+                        <span className="match-sub">{item.volunteer.categories.join(", ")}</span>
+                      </td>
+                      <td data-label="Match level">
+                        <div className={`match-level ${level.tone}`}>
+                          <span className="match-score">{item.score}</span>
+                          <span>{level.label}</span>
+                        </div>
+                        <div
+                          className={`match-bar ${level.tone}`}
+                          role="meter"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={item.score}
+                          aria-label={`Match level ${item.score} out of 100`}
+                        >
+                          <span style={{ width: `${item.score}%` }} />
+                        </div>
+                      </td>
+                      <td data-label="Why" className="match-explanation">
+                        {item.explanation}
+                      </td>
+                      <td data-label="" className="match-actions">
+                        <button type="button" onClick={() => onRequestVolunteer(item.volunteer)}>
+                          Request
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => onViewVolunteer(item.volunteer_id)}
+                        >
+                          View profile
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
         <div className="button-row">
           {results && results.length > INITIAL_RESULTS_SHOWN && !showAll ? (
             <button type="button" className="secondary" onClick={() => setShowAll(true)}>

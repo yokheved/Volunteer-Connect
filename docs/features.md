@@ -410,7 +410,9 @@ The client reviews the volunteers the agent returned for the search.
 - The screen shows the first three volunteers.
 - **Show More** reveals the other returned volunteers, at most three more.
 - **Show More** is shown only when more than three volunteers were returned.
-- Each row shows the volunteer's name, city and categories, the score and the agent's explanation, with **Request** and **View profile**.
+- The results are a table (requirement 4.3) with the rank, the volunteer (name, city, categories), the **match level**, the agent's explanation, and **Request** / **View profile**.
+- The match level is the agent's 0–100 score, a bar, and a label: **High match** (80+), **Good match** (60–79) or **Partial match** (below 60). The thresholds are `MATCH_LEVELS` in `frontend/src/utils/matching.js`.
+- On a narrow screen each row becomes a stacked card with the column names as labels.
 - When nobody matched, the page says so and suggests another date, a wider distance, or the quick search. When the agent failed, it offers **Try again**.
 
 ---

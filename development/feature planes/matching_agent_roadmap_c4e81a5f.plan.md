@@ -21,8 +21,8 @@ todos:
     content: Matching UI on the search page - request description, polling, 3 results then Show More, score and explanation
     status: completed
   - id: stage-6
-    content: Requirement 4.3 - show the requests list as a table
-    status: pending
+    content: Requirement 4.3 - the agent's results as a table with each volunteer's match level (score, bar, label)
+    status: completed
   - id: stage-7
     content: Design - shared visual language, header and navigation, loading/empty/error states, mobile
     status: pending
@@ -152,7 +152,7 @@ WORKER_POLL_SECONDS = 5
 - `services/matchingService.js`.
 
 ## שלב 6: דרישה 4.3 (טבלה)
-- רשימת הבקשות ב-`MyRequestsPage.jsx` כ-`<table>` (אין היום `<table>` בפרונט).
+- תוצאות הסוכן מוצגות בטבלה עם רמת ההתאמה של כל מתנדב: ציון 0-100, פס ותווית (High / Good / Partial). במסך צר כל שורה הופכת לכרטיס.
 
 ## שלב 7: עיצוב
 - שפה עיצובית אחידה ב-`index.css` (משתנים לצבעים, טיפוגרפיה, מרווחים), header וניווט לפי תפקיד, מצבי טעינה/ריק/שגיאה בכל דף, מובייל.
