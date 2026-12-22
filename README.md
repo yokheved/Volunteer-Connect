@@ -359,6 +359,7 @@ The Flask backend writes rotating files under `backend/logs/`:
 - `access.log` — one line per HTTP request
 - `app.log` — application messages
 - `error.log` — errors and unhandled exceptions
+- `agent.log` — one matching request's steps, only when `AGENT_LOGGING` is `true`, `1`, or `yes`
 
 These files are operational logs, not domain events.
 
@@ -466,7 +467,15 @@ A separate profile tool or history tool is not needed. `search_volunteers` alrea
 
 ### Running the agent
 
-The agent is a separate process. From the `backend` folder:
+The agent is a separate process. From the project folder in Command Prompt:
+
+```text
+run-agent.cmd
+```
+
+That starts Ollama, makes sure `bge-m3` and `qwen2.5:7b` are present, and keeps the worker running in the same window. Ctrl+C stops the worker and leaves the Ollama container running. The Flask backend must already be running if a matching request is going to be created. The script does not start Flask, the frontend, or `seed_demo.py`.
+
+The same steps can still be run separately. From the `backend` folder:
 
 ```text
 cd agent
@@ -476,7 +485,7 @@ cd ..
 .venv\Scripts\python.exe agent\worker.py              # keep it running
 ```
 
-The worker indexes new domain events into the vector database, then takes the oldest `QUEUED` matching request, runs it, and stores the result. It starts the MCP server itself over stdio. The LLM is set by `AGENT_LLM_MODEL` in `.env` (`ollama:qwen2.5:7b` by default, or for example `anthropic:claude-sonnet-5-5` with `ANTHROPIC_API_KEY`). Tavily is used only when `TAVILY_API_KEY` is set.
+The worker indexes new domain events into the vector database, then takes the oldest `QUEUED` matching request, runs it, and stores the result. It starts the MCP server itself over stdio. The LLM is set by `AGENT_LLM_MODEL` in `.env` (`ollama:qwen2.5:7b` by default, or for example `anthropic:claude-sonnet-5-5` with `ANTHROPIC_API_KEY`). Tavily is used only when `TAVILY_API_KEY` is set. Set `AGENT_LOGGING=true` to write each matching request's received fields, candidate ids, semantic scores, schedule checks, LLM ids, and final status to `backend/logs/agent.log`. The file does not store embeddings, retrieved texts, or secrets.
 
 On a laptop without a dedicated GPU, a local 7B model takes a few minutes per matching request.
 

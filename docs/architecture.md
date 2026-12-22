@@ -480,7 +480,10 @@ The files are:
 access.log  — one line per HTTP request, including CORS preflight
 app.log     — application messages at INFO and above
 error.log   — ERROR and above, including unhandled exceptions
+agent.log   — matching steps, written by the agent process when AGENT_LOGGING is on
 ```
+
+`agent.log` records the matching request the agent received, the candidate ids, the semantic entry scores, the schedule checks, the volunteer ids sent to the LLM, and the result. It does not record embeddings, the retrieved texts, passwords, tokens, or API keys.
 
 Each access line records timestamp, level, client IP, Origin (or `-`), method, URL path without the query string, and status code. Request bodies, the `Authorization` header, cookies, and JWTs are not logged.
 

@@ -17,6 +17,15 @@ export function getVolunteer(volunteerId) {
   return apiRequest(`/api/volunteers/${volunteerId}`);
 }
 
+export function createSearchRequest(filters) {
+  //if in .env agent_search is true or yes, call matching service, otherwise call volunteer service
+  if (env.VITE_AGENT_SEARCH === "true" || env.VITE_AGENT_SEARCH === "yes") {
+    return searchMatchings(filters);
+  } else {
+    return searchVolunteers(filters);
+  }
+}
+
 export function searchVolunteers(filters) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {
@@ -27,4 +36,8 @@ export function searchVolunteers(filters) {
   });
   const query = params.toString();
   return apiRequest(`/api/volunteers${query ? `?${query}` : ""}`);
+}
+
+export function searchMatchings(filters) {
+  return apiRequest(`/api/matching`, { method: "POST", body: filters });
 }

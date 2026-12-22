@@ -64,7 +64,7 @@ export default function SearchPage({
     setVolunteers(null);
     setSearching(true);
     try {
-      const data = await searchVolunteers({
+      const data = await createSearchRequest({
         category: filters.category,
         date: filters.date,
         start_time: filters.start_time ? filters.start_time.slice(0, 5) : "",

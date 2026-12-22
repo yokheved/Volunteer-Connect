@@ -113,10 +113,17 @@ def request_message(matching, candidates: list[dict]) -> str:
 async def rank_candidates(matching, candidates: list[dict], ask=None) -> list[dict]:
     """Ranks with the Deep Agent. `ask` replaces the LLM in tests."""
     if not candidates:
+        from agent.agent_log import llm_input
+
+        llm_input(matching.id, [])
         return []
     ask = ask or ask_deep_agent
     answer = await ask(request_message(matching, candidates))
-    return validate_ranking(answer, [candidate["volunteer_id"] for candidate in candidates])
+    ranked = validate_ranking(answer, [candidate["volunteer_id"] for candidate in candidates])
+    from agent.agent_log import llm_output
+
+    llm_output(matching.id, ranked)
+    return ranked
 
 
 async def ask_deep_agent(message: str) -> list[dict]:

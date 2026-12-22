@@ -15,6 +15,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
+from agent.agent_log import claimed, failed, finished, received
 from agent.constants import WORKER_POLL_SECONDS
 from agent.matching.pipeline import select_candidates
 from agent.matching.ranker import rank_candidates
@@ -57,13 +58,18 @@ def run_once(store, embed, open_tools, ask=None) -> bool:
     matching = ClaimNextMatchingRequest().execute()
     if matching is None:
         return False
+    received(matching)
+    claimed(matching.id)
     try:
         volunteers = asyncio.run(_match(matching, store, embed, open_tools, ask))
     except Exception as error:
         logger.exception("Matching %s failed", matching.id)
-        FailMatchingRequest().execute(matching.id, safe_error(error))
+        message = safe_error(error)
+        failed(matching.id, message)
+        FailMatchingRequest().execute(matching.id, message)
         return True
     CompleteMatchingRequest().execute(matching.id, volunteers)
+    finished(matching.id, [item["volunteer_id"] for item in volunteers])
     return True
 
 
