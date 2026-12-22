@@ -11,6 +11,7 @@ import {
   updateCurrentUser,
 } from "../services/authService";
 import { joinDisplayName, splitDisplayName } from "../utils/personName";
+import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
 function isTokenError(message) {
   return !/current password/i.test(message || "");
@@ -181,6 +182,10 @@ export default function ProfilePage({
       setError("Select an address from the Google suggestions.");
       return;
     }
+    if (form.isVolunteer && textTooShort(form.about_me)) {
+      setError(`About me must be at least ${MIN_TEXT_LENGTH} characters.`);
+      return;
+    }
     if (changingPassword) {
       if (!form.new_password || !form.confirm_password) {
         setError("Enter and confirm the new password.");
@@ -207,7 +212,7 @@ export default function ProfilePage({
       payload.confirm_password = form.confirm_password;
     }
     if (form.isVolunteer) {
-      payload.about_me = form.about_me;
+      payload.about_me = form.about_me.trim();
       payload.monthly_hours_goal =
         form.monthly_hours_goal === "" ? null : Number(form.monthly_hours_goal);
     }
@@ -399,7 +404,13 @@ export default function ProfilePage({
                   value={form.about_me}
                   onChange={updateField}
                   rows={4}
+                  minLength={MIN_TEXT_LENGTH}
+                  required
                 />
+                <span className="hint">
+                  Required, at least {MIN_TEXT_LENGTH} characters ({form.about_me.trim().length} so
+                  far).
+                </span>
               </label>
               <label>
                 Monthly hours goal

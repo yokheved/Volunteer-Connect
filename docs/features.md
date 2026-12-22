@@ -146,7 +146,7 @@ Volunteers can write a free-text description containing information such as:
 - Relevant abilities
 - Preferred volunteering activities
 
-About Me is required for every volunteer (planned enforcement: registration and profile updates reject an empty About Me while the user has the VOLUNTEER role). It is embedded into the vector database and used by the RAG system. When the volunteer saves a new About Me, the agent process replaces the stored entry.
+About Me is required for every volunteer and must be at least 30 characters. Registration with the VOLUNTEER role, and every profile save while the user has that role (including the save that adds it), reject a missing or shorter About Me. A client-only user cannot send one. It is embedded into the vector database and used by the RAG system. When the volunteer saves a new About Me, the agent process replaces the stored entry.
 
 ---
 
@@ -416,11 +416,9 @@ The project develops two custom MCP tools on one server: `search_volunteers` and
 
 ## `search_volunteers`
 
-The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `start_time`, and `radius_km`. There is no request id and no coordinate argument.
+The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `timeslot`, and `radius_km`. There is no request id and no coordinate argument.
 
-`date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all. They only check the volunteer's declared weekly window. Approved tasks, the timeslot length, and travel time stay in `check_volunteer_schedule`.
-
-Planned change: `start_time` becomes `timeslot` (`HH:MM-HH:MM`). The tool then keeps only volunteers whose availability covers the whole timeslot and who have no overlapping approved task, without calling Google.
+`date` (`YYYY-MM-DD`) and `timeslot` (`HH:MM-HH:MM`) are sent together or not at all. With them, the tool keeps only volunteers whose availability covers the whole timeslot and who have no overlapping approved task, without calling Google. Travel time stays in `check_volunteer_schedule`.
 
 `radius_km` is optional, from 1 to 100. When it is omitted, there is no geographic filter. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search.
 

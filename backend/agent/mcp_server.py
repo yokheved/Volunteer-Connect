@@ -15,6 +15,7 @@ from app.errors import AppError, ValidationError
 from app.extensions import db
 from app.persistence.user_repository import UserRepository
 from app.queries.check_volunteer_schedule import (
+    TIMESLOT_PATTERN,
     CheckVolunteerSchedule,
     TravelTimeUnavailable,
 )
@@ -88,22 +89,22 @@ def check_volunteer_schedule(
 @mcp.tool(
     name="search_volunteers",
     description=(
-        "Search volunteers for one client. Arguments are client_id and "
-        "optional category, date (YYYY-MM-DD), start_time (HH:MM), and "
-        "radius_km (1-100). Date and start_time must be sent together and "
-        "only check the volunteer's weekly window. radius_km uses the "
-        "client's stored coordinates and is omitted when there is no "
-        "geographic filter. Does not take a request id or coordinates, does "
-        "not call Google, and does not create or change a request. client_id "
-        "is not proof of the caller. The server stays closed until the "
-        "backend binds the call to the authenticated client."
+        "Search volunteers for one client with the hard rules. Arguments are "
+        "client_id and optional category, date (YYYY-MM-DD), timeslot "
+        "(HH:MM-HH:MM), and radius_km (1-100). Date and timeslot must be sent "
+        "together; then only volunteers whose weekly availability covers the "
+        "whole timeslot and who have no approved task overlapping it are "
+        "returned. radius_km uses the client's stored coordinates and is "
+        "omitted when there is no geographic filter. Does not take a request "
+        "id or coordinates, does not call Google, and does not create or "
+        "change a request. client_id must be the authenticated client's id."
     ),
 )
 def search_volunteers(
     client_id: int,
     category: str | None = None,
     date: str | None = None,
-    start_time: str | None = None,
+    timeslot: str | None = None,
     radius_km: float | None = None,
 ) -> VolunteerSearchResult:
     try:
@@ -112,7 +113,7 @@ def search_volunteers(
                 result = SearchVolunteers().execute(
                     client_id,
                     _search_filters(
-                        client_id, category, date, start_time, radius_km
+                        client_id, category, date, timeslot, radius_km
                     ),
                 )
             finally:
@@ -126,18 +127,22 @@ def _search_filters(
     client_id: int,
     category: str | None,
     date: str | None,
-    start_time: str | None,
+    timeslot: str | None,
     radius_km: float | None,
 ) -> dict:
     filters = {}
-    for key, value in (
-        ("category", category),
-        ("date", date),
-        ("start_time", start_time),
-    ):
+    for key, value in (("category", category), ("date", date)):
         text = (value or "").strip()
         if text:
             filters[key] = text
+
+    slot = (timeslot or "").strip()
+    if bool(slot) != ("date" in filters):
+        raise ValidationError("date and timeslot must be sent together")
+    if slot:
+        if not TIMESLOT_PATTERN.fullmatch(slot):
+            raise ValidationError("timeslot must be HH:MM-HH:MM on a 24-hour clock")
+        filters["start_time"], filters["end_time"] = slot.split("-")
     if radius_km is None:
         return filters
 

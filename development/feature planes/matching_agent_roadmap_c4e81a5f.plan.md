@@ -10,13 +10,13 @@ todos:
     status: pending
   - id: stage-2
     content: About Me required for volunteers; hard schedule rule (full timeslot in availability, no overlap) in search_volunteers without Google
-    status: pending
+    status: completed
   - id: stage-3
     content: RAG in backend/agent - Ollama client, vector store, event-driven indexer, reindex and seed scripts
-    status: pending
+    status: completed
   - id: stage-4
     content: Matching requests (POST/GET /api/matching) and the agent worker - pipeline, Google check, Deep Agent ranking, JSON validation
-    status: pending
+    status: completed
   - id: stage-5
     content: Matching UI on the search page - request description, polling, 3 results then Show More, score and explanation
     status: pending

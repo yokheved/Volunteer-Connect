@@ -109,6 +109,11 @@ textarea {
   resize: vertical;
 }
 
+.hint {
+  color: #52606d;
+  font-size: 0.8rem;
+}
+
 input[readonly] {
   background: #f4f1ea;
   color: #52606d;

@@ -3,6 +3,7 @@ import AddressAutocomplete from "../components/AddressAutocomplete";
 import { getCurrentUser, setStoredToken } from "../services/authService";
 import { createVolunteerRequest } from "../services/clientService";
 import { DAY_LABELS } from "../utils/days";
+import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
 const WEEKDAY_NAMES = [
   "SUNDAY",
@@ -136,6 +137,10 @@ export default function RequestPage({
       setError("Choose the task location from the suggestions.");
       return;
     }
+    if (textTooShort(form.description)) {
+      setError(`Description must be at least ${MIN_TEXT_LENGTH} characters.`);
+      return;
+    }
     setSubmitting(true);
     try {
       const request = await createVolunteerRequest({
@@ -144,7 +149,7 @@ export default function RequestPage({
         date: form.date,
         start_time: selected.start_time,
         duration,
-        description: form.description,
+        description: form.description.trim(),
         location: place.address,
         google_place_id: place.google_place_id,
         latitude: place.latitude,
@@ -294,8 +299,12 @@ export default function RequestPage({
             value={form.description}
             onChange={updateField}
             rows={4}
+            minLength={MIN_TEXT_LENGTH}
             required
           />
+          <span className="hint">
+            At least {MIN_TEXT_LENGTH} characters ({form.description.trim().length} so far).
+          </span>
         </label>
         {error ? <p className="error">{error}</p> : null}
         <div className="button-row">

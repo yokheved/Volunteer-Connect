@@ -13,23 +13,26 @@ from tests.place_data import FIXTURE_PLACE
 from tests.rag_fakes import FakeStore, failing_embed, fake_embed
 
 PASSWORD = "password"
+REGISTERED_ABOUT = "I like helping neighbours with small everyday jobs."
+SHOPPING_ABOUT = "I help older people with shopping and errands."
 
 
 def _register(email, roles):
-    return RegisterUser().execute(
-        {
-            "name": email.split("@")[0],
-            "email": email,
-            "password": PASSWORD,
-            "confirm_password": PASSWORD,
-            "phone": "0500000999",
-            "roles": roles,
-            **FIXTURE_PLACE,
-        }
-    )
+    payload = {
+        "name": email.split("@")[0],
+        "email": email,
+        "password": PASSWORD,
+        "confirm_password": PASSWORD,
+        "phone": "0500000999",
+        "roles": roles,
+        **FIXTURE_PLACE,
+    }
+    if "VOLUNTEER" in roles:
+        payload["about_me"] = REGISTERED_ABOUT
+    return RegisterUser().execute(payload)
 
 
-def _set_about(user, about_me, roles=("VOLUNTEER",)):
+def _update(user, roles, **fields):
     UpdateUserProfile().execute(
         user.id,
         {
@@ -41,9 +44,13 @@ def _set_about(user, about_me, roles=("VOLUNTEER",)):
             "google_place_id": user.google_place_id,
             "latitude": user.latitude,
             "longitude": user.longitude,
-            "about_me": about_me,
+            **fields,
         },
     )
+
+
+def _set_about(user, about_me):
+    _update(user, ["VOLUNTEER"], about_me=about_me)
 
 
 def _last_event_id():
@@ -53,7 +60,7 @@ def _last_event_id():
 def test_about_me_is_indexed_with_its_volunteer(app):
     with app.app_context():
         volunteer = _register("about@example.com", ["VOLUNTEER"])
-        _set_about(volunteer, "I help older people with shopping")
+        _set_about(volunteer, SHOPPING_ABOUT)
         store = FakeStore()
 
         index_new_events(store, fake_embed)
@@ -62,32 +69,31 @@ def test_about_me_is_indexed_with_its_volunteer(app):
         assert entry["volunteer_id"] == volunteer.id
         assert entry["type"] == "about_me"
         assert entry["category"] is None
-        assert entry["content"] == "I help older people with shopping"
+        assert entry["content"] == SHOPPING_ABOUT
         assert len(entry["embedding"]) == 1024
 
 
 def test_a_new_about_me_replaces_the_old_one(app):
     with app.app_context():
         volunteer = _register("replace@example.com", ["VOLUNTEER"])
-        _set_about(volunteer, "First text")
         store = FakeStore()
         index_new_events(store, fake_embed)
 
-        _set_about(volunteer, "Second text")
+        _set_about(volunteer, SHOPPING_ABOUT)
         index_new_events(store, fake_embed)
 
         about = [entry for entry in store.entries.values() if entry["type"] == "about_me"]
-        assert [entry["content"] for entry in about] == ["Second text"]
+        assert [entry["content"] for entry in about] == [SHOPPING_ABOUT]
 
 
-def test_clearing_about_me_deletes_the_entry(app):
+def test_leaving_the_volunteer_role_deletes_the_entry(app):
     with app.app_context():
         volunteer = _register("clear@example.com", ["VOLUNTEER"])
-        _set_about(volunteer, "Some text")
         store = FakeStore()
         index_new_events(store, fake_embed)
+        assert about_entry_id(volunteer.id) in store.entries
 
-        _set_about(volunteer, "")
+        _update(volunteer, ["CLIENT"])
         index_new_events(store, fake_embed)
 
         assert about_entry_id(volunteer.id) not in store.entries
@@ -109,7 +115,7 @@ def test_completed_task_is_indexed_with_category_and_description(app):
         volunteer = _register("task-volunteer@example.com", ["VOLUNTEER"])
         _create_completed_tasks(
             volunteer,
-            [("Shopping", 5, "09:00", 2, "Groceries for my grandmother")],
+            [("Shopping", 5, "09:00", 2, "Weekly groceries for my grandmother at home")],
             [client],
             date(2026, 12, 1),
         )
@@ -121,14 +127,14 @@ def test_completed_task_is_indexed_with_category_and_description(app):
         assert len(tasks) == 1
         assert tasks[0]["volunteer_id"] == volunteer.id
         assert tasks[0]["category"] == "Shopping"
-        assert tasks[0]["content"] == "Shopping: Groceries for my grandmother"
+        assert tasks[0]["content"] == "Shopping: Weekly groceries for my grandmother at home"
         assert tasks[0]["id"].startswith(f"vol-{volunteer.id}-task-")
 
 
 def test_cursor_moves_to_the_last_event_and_a_rerun_does_nothing(app):
     with app.app_context():
         volunteer = _register("cursor@example.com", ["VOLUNTEER"])
-        _set_about(volunteer, "Text")
+        _set_about(volunteer, SHOPPING_ABOUT)
         store = FakeStore()
 
         index_new_events(store, fake_embed, batch_size=1)
@@ -140,7 +146,6 @@ def test_cursor_moves_to_the_last_event_and_a_rerun_does_nothing(app):
 def test_failing_embedder_keeps_the_cursor_and_saves_nothing(app):
     with app.app_context():
         volunteer = _register("fail@example.com", ["VOLUNTEER"])
-        _set_about(volunteer, "Text")
         store = FakeStore()
 
         with pytest.raises(RuntimeError):

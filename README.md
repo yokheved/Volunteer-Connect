@@ -456,13 +456,15 @@ Two custom MCP tools are developed for the project: `search_volunteers` and `che
 The project exposes two custom MCP tools from one MCP server. Semantic matching stays in the RAG layer. `check_volunteer_schedule` calls Google Maps for travel time.
 
 ```text
-search_volunteers(client_id, category, date, start_time, radius_km)
+search_volunteers(client_id, category, date, timeslot, radius_km)
 check_volunteer_schedule(date, timeslot, client_id, volunteer_id)
 ```
 
 A separate profile tool or history tool is not needed. `search_volunteers` already returns each candidate's public profile, and the volunteer's About Me and completed tasks are in the vector database.
 
-**Planned change:** `search_volunteers` will take a `timeslot` (`HH:MM-HH:MM`) instead of `start_time`. It will then keep only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. That is the hard schedule rule and needs no Google call. `check_volunteer_schedule` stays as it is and is called later, only for the best-ranked volunteers. Until then the agent sends `start_time`, and `check_volunteer_schedule` rejects a partial window or an overlapping task before it calls Google.
+`search_volunteers` applies the hard rules. `date` (`YYYY-MM-DD`) and `timeslot` (`HH:MM-HH:MM`) are sent together or not at all; with them, only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it are returned. That needs no Google call. `check_volunteer_schedule` is called later, only for the best-ranked volunteers, for travel time.
+
+Every volunteer has an About Me of at least 30 characters, and every volunteering request and matching request has a description of at least 30 characters, because semantic search works on these texts.
 
 ### Running the agent
 

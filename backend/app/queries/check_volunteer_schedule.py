@@ -7,8 +7,8 @@ from app.models.volunteer_request import VolunteerRequest
 from app.persistence.availability_repository import AvailabilityRepository
 from app.persistence.request_repository import RequestRepository
 from app.persistence.user_repository import UserRepository
-from app.services.availability_match import weekday_name
 from app.services.request_time import activity_end, activity_start
+from app.services.schedule_rules import overlaps_slot, slot_in_availability
 
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIMESLOT_PATTERN = re.compile(
@@ -61,7 +61,7 @@ class CheckVolunteerSchedule:
         if "VOLUNTEER" not in volunteer.roles():
             raise ValidationError("Volunteer role is required")
 
-        if not _slot_in_availability(
+        if not slot_in_availability(
             self.availability.list_for_volunteer(volunteer.id), start, end
         ):
             return _result(
@@ -71,7 +71,7 @@ class CheckVolunteerSchedule:
         approved = self.requests.list_approved_for_volunteer_on(
             volunteer.id, start.date()
         )
-        if any(_overlaps_slot(item, start, end) for item in approved):
+        if any(overlaps_slot(item, start, end) for item in approved):
             return _result(False, "This timeslot overlaps an approved volunteering task.")
 
         previous = _latest_ending_at_or_before(approved, start)
@@ -195,33 +195,6 @@ def _place_id(value: str | None) -> str | None:
         return None
     text = str(value).strip()
     return text or None
-
-
-def _minutes(value: datetime) -> int:
-    return value.hour * 60 + value.minute
-
-
-def _slot_in_availability(windows: list[dict], start: datetime, end: datetime) -> bool:
-    weekday = weekday_name(start.date())
-    slot_start = _minutes(start)
-    slot_end = _minutes(end)
-    for window in windows:
-        if window["day_of_week"] != weekday:
-            continue
-        window_start = _hhmm(window["start_time"])
-        window_end = _hhmm(window["end_time"])
-        if window_start <= slot_start and slot_end <= window_end:
-            return True
-    return False
-
-
-def _hhmm(value: str) -> int:
-    hour, minute = value.split(":")
-    return int(hour) * 60 + int(minute)
-
-
-def _overlaps_slot(request: VolunteerRequest, start: datetime, end: datetime) -> bool:
-    return activity_start(request) < end and start < activity_end(request)
 
 
 def _latest_ending_at_or_before(

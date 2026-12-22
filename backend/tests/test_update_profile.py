@@ -23,8 +23,12 @@ VOLUNTEER = {
     "confirm_password": "password",
     "phone": "0500000002",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
+
+
+NEW_VOLUNTEER_ABOUT = "Now a volunteer, happy to help with shopping and errands."
 
 
 def _register(client, payload):
@@ -75,6 +79,7 @@ def test_update_profile_fields_and_event(client, app):
             name="New Name",
             phone="0501111111",
             roles=["CLIENT", "VOLUNTEER"],
+            about_me=VOLUNTEER["about_me"],
             **OTHER_PLACE,
         ),
     )
@@ -296,7 +301,7 @@ def test_client_can_set_volunteer_fields_when_adding_role(client):
         json=_profile_body(
             CLIENT,
             roles=["CLIENT", "VOLUNTEER"],
-            about_me="Now a volunteer",
+            about_me=NEW_VOLUNTEER_ABOUT,
             monthly_hours_goal=8,
         ),
     )
@@ -304,8 +309,49 @@ def test_client_can_set_volunteer_fields_when_adding_role(client):
     assert response.status_code == 200
     body = response.get_json()
     assert body["roles"] == ["CLIENT", "VOLUNTEER"]
-    assert body["about_me"] == "Now a volunteer"
+    assert body["about_me"] == NEW_VOLUNTEER_ABOUT
     assert body["monthly_hours_goal"] == 8
+
+
+def test_adding_the_volunteer_role_without_about_me_returns_400(client, app):
+    headers = _auth_header(client, CLIENT)
+    response = client.put(
+        "/api/users/me",
+        headers=headers,
+        json=_profile_body(CLIENT, roles=["CLIENT", "VOLUNTEER"]),
+    )
+
+    assert response.status_code == 400
+    assert "about_me" in response.get_json()["error"]
+    with app.app_context():
+        stored = db.session.execute(
+            db.select(User).where(User.email == CLIENT["email"])
+        ).scalar_one()
+        assert stored.is_volunteer is False
+
+
+def test_about_me_shorter_than_30_characters_returns_400(client):
+    headers = _auth_header(client, VOLUNTEER)
+    response = client.put(
+        "/api/users/me",
+        headers=headers,
+        json=_profile_body(VOLUNTEER, about_me="I like helping"),
+    )
+
+    assert response.status_code == 400
+    assert "30" in response.get_json()["error"]
+
+
+def test_volunteer_update_without_about_me_keeps_the_stored_one(client):
+    headers = _auth_header(client, VOLUNTEER)
+    response = client.put(
+        "/api/users/me",
+        headers=headers,
+        json=_profile_body(VOLUNTEER, name="Renamed Volunteer"),
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["about_me"] == VOLUNTEER["about_me"]
 
 
 def test_email_on_update_returns_400(client, app):
@@ -369,32 +415,32 @@ def test_longitude_out_of_range_returns_400(client):
     assert response.status_code == 400
 
 
-def test_volunteer_can_clear_about_me_and_goal(client, app):
+def test_volunteer_can_clear_the_goal_but_not_about_me(client, app):
     headers = _auth_header(client, VOLUNTEER)
     first = client.put(
         "/api/users/me",
         headers=headers,
-        json=_profile_body(
-            VOLUNTEER,
-            about_me="I enjoy helping elderly people.",
-            monthly_hours_goal=20,
-        ),
+        json=_profile_body(VOLUNTEER, monthly_hours_goal=20),
     )
     assert first.status_code == 200
 
-    response = client.put(
+    cleared_goal = client.put(
         "/api/users/me",
         headers=headers,
-        json=_profile_body(VOLUNTEER, about_me="", monthly_hours_goal=None),
+        json=_profile_body(VOLUNTEER, monthly_hours_goal=None),
     )
+    assert cleared_goal.status_code == 200
+    assert cleared_goal.get_json()["monthly_hours_goal"] is None
 
-    assert response.status_code == 200
-    body = response.get_json()
-    assert body["about_me"] is None
-    assert body["monthly_hours_goal"] is None
+    cleared_about = client.put(
+        "/api/users/me",
+        headers=headers,
+        json=_profile_body(VOLUNTEER, about_me=""),
+    )
+    assert cleared_about.status_code == 400
     with app.app_context():
         stored = db.session.execute(
             db.select(User).where(User.email == VOLUNTEER["email"])
         ).scalar_one()
-        assert stored.about_me is None
+        assert stored.about_me == VOLUNTEER["about_me"]
         assert stored.monthly_hours_goal is None
