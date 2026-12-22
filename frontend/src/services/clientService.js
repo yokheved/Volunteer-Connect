@@ -17,13 +17,18 @@ export function getVolunteer(volunteerId) {
   return apiRequest(`/api/volunteers/${volunteerId}`);
 }
 
+export function agentSearchEnabled() {
+  const flag = String(import.meta.env.VITE_AGENT_SEARCH || "")
+    .trim()
+    .toLowerCase();
+  return flag === "true" || flag === "yes";
+}
+
 export function createSearchRequest(filters) {
-  //if in .env agent_search is true or yes, call matching service, otherwise call volunteer service
-  if (env.VITE_AGENT_SEARCH === "true" || env.VITE_AGENT_SEARCH === "yes") {
-    return searchMatchings(filters);
-  } else {
-    return searchVolunteers(filters);
+  if (agentSearchEnabled()) {
+    return createMatchingRequest(matchingBody(filters));
   }
+  return searchVolunteers(filters);
 }
 
 export function searchVolunteers(filters) {
@@ -38,6 +43,26 @@ export function searchVolunteers(filters) {
   return apiRequest(`/api/volunteers${query ? `?${query}` : ""}`);
 }
 
-export function searchMatchings(filters) {
-  return apiRequest(`/api/matching`, { method: "POST", body: filters });
+export function createMatchingRequest(payload) {
+  return apiRequest("/api/matching", { method: "POST", body: payload });
+}
+
+export function getMatchingRequest(matchingId) {
+  return apiRequest(`/api/matching/${matchingId}`);
+}
+
+function matchingBody(filters) {
+  const body = {
+    category: filters.category,
+    description: filters.description,
+  };
+  if (filters.date || filters.start_time || filters.duration) {
+    body.date = filters.date;
+    body.start_time = filters.start_time;
+    body.duration = Number(filters.duration);
+  }
+  if (filters.radius_km) {
+    body.radius_km = Number(filters.radius_km);
+  }
+  return body;
 }

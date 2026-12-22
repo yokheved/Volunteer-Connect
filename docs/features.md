@@ -402,7 +402,9 @@ The agent returns at most six volunteers for a search, highest score first. If f
 
 The search page has two modes. **Smart match (AI agent)** is the default; **Quick search** is the earlier structured search, which returns results right away without the agent.
 
-In Smart match the client chooses a category, describes the request (at least 30 characters), and may add a date, start time and duration together, and a distance from the profile address. The page sends `POST /api/matching`, then asks `GET /api/matching/{id}` every few seconds and shows a waiting message. The id is kept for the browser session, so leaving the page and coming back keeps waiting. The client can cancel and start a new search.
+In Smart match the client chooses a category, describes the request (at least 30 characters), and fills in a date, start time and duration together. A distance from the profile address is optional. The page sends `POST /api/matching`, then asks `GET /api/matching/{id}` every few seconds and shows a waiting message. The id is kept for the browser session, so leaving the page and coming back keeps waiting. The client can cancel and start a new search.
+
+Quick search uses the same required description, date, start time and duration on the form. It still calls `GET /api/volunteers` with the structured filters. `VITE_AGENT_SEARCH` in `frontend/.env` is `true` or `yes` when the matching helpers should post to the agent.
 
 The client reviews the volunteers the agent returned for the search.
 

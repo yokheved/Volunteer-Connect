@@ -117,18 +117,18 @@ export default function AgentSearch({
       setError(`Describe the request in at least ${MIN_TEXT_LENGTH} characters.`);
       return;
     }
-    const timeFields = [form.date, form.start_time, form.duration].filter(Boolean);
-    if (timeFields.length && timeFields.length !== 3) {
-      setError("Fill in the date, start time and duration together, or leave all three empty.");
+    if (!form.date || !form.start_time || !form.duration) {
+      setError("Fill in the date, start time and duration.");
       return;
     }
 
-    const payload = { category: form.category, description: form.description.trim() };
-    if (form.date) {
-      payload.date = form.date;
-      payload.start_time = form.start_time.slice(0, 5);
-      payload.duration = Number(form.duration);
-    }
+    const payload = {
+      category: form.category,
+      description: form.description.trim(),
+      date: form.date,
+      start_time: form.start_time.slice(0, 5),
+      duration: Number(form.duration),
+    };
     if (form.radius_km) payload.radius_km = Number(form.radius_km);
 
     setSubmitting(true);
@@ -304,11 +304,17 @@ export default function AgentSearch({
       </label>
       <label>
         Date
-        <input name="date" type="date" value={form.date} onChange={updateField} />
+        <input name="date" type="date" value={form.date} onChange={updateField} required />
       </label>
       <label>
         Start time
-        <input name="start_time" type="time" value={form.start_time} onChange={updateField} />
+        <input
+          name="start_time"
+          type="time"
+          value={form.start_time}
+          onChange={updateField}
+          required
+        />
       </label>
       <label>
         Duration (hours)
@@ -319,6 +325,7 @@ export default function AgentSearch({
           max={MAX_DURATION_HOURS}
           value={form.duration}
           onChange={updateField}
+          required
         />
       </label>
       <label>

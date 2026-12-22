@@ -3,8 +3,14 @@ import AddressAutocomplete from "../components/AddressAutocomplete";
 import AgentSearch from "../components/AgentSearch";
 import AvailabilityList from "../components/AvailabilityList";
 import { setStoredToken } from "../services/authService";
-import { searchVolunteers } from "../services/clientService";
+import {
+  agentSearchEnabled,
+  createSearchRequest,
+  searchVolunteers,
+} from "../services/clientService";
 import { ALLOWED_CATEGORIES } from "../services/volunteerService";
+import { MAX_DURATION_HOURS } from "../utils/matching";
+import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
 const RADIUS_OPTIONS = [5, 10, 25, 50];
 const AGENT_MODE = "agent";
@@ -25,8 +31,10 @@ export default function SearchPage({
     () =>
       savedSearch?.filters || {
         category: prefill?.category || "",
+        description: prefill?.description || "",
         date: prefill?.date || "",
         start_time: prefill?.start_time || "",
+        duration: prefill?.duration ? String(prefill.duration) : "",
         locationText: prefill?.location || "",
         radius_km: "10",
       },
@@ -70,17 +78,30 @@ export default function SearchPage({
       setError("Choose a location from the suggestions, or clear the field.");
       return;
     }
+    if (textTooShort(filters.description)) {
+      setError(`Describe the request in at least ${MIN_TEXT_LENGTH} characters.`);
+      return;
+    }
+    if (!filters.date || !filters.start_time || !filters.duration) {
+      setError("Fill in the date, start time and duration.");
+      return;
+    }
     setVolunteers(null);
     setSearching(true);
     try {
-      const data = await createSearchRequest({
+      const structuredFilters = {
         category: filters.category,
         date: filters.date,
         start_time: filters.start_time ? filters.start_time.slice(0, 5) : "",
         latitude: place ? String(place.latitude) : "",
         longitude: place ? String(place.longitude) : "",
         radius_km: place ? filters.radius_km : "",
-      });
+      };
+      // Quick search stays on GET /api/volunteers. createSearchRequest is the
+      // structured helper when the agent-search flag is off.
+      const data = agentSearchEnabled()
+        ? await searchVolunteers(structuredFilters)
+        : await createSearchRequest(structuredFilters);
       const found = data.volunteers || [];
       setVolunteers(found);
       onSearchChange({ mode, filters, place, volunteers: found });
@@ -156,12 +177,24 @@ export default function SearchPage({
           </select>
         </label>
         <label>
+          What do you need?
+          <textarea
+            name="description"
+            value={filters.description}
+            onChange={updateField}
+            rows={4}
+            minLength={MIN_TEXT_LENGTH}
+            required
+          />
+        </label>
+        <label>
           Date
           <input
             name="date"
             type="date"
             value={filters.date}
             onChange={updateField}
+            required
           />
         </label>
         <label>
@@ -171,6 +204,19 @@ export default function SearchPage({
             type="time"
             value={filters.start_time}
             onChange={updateField}
+            required
+          />
+        </label>
+        <label>
+          Duration (hours)
+          <input
+            name="duration"
+            type="number"
+            min="1"
+            max={MAX_DURATION_HOURS}
+            value={filters.duration}
+            onChange={updateField}
+            required
           />
         </label>
         <AddressAutocomplete
