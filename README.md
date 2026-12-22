@@ -462,7 +462,23 @@ check_volunteer_schedule(date, timeslot, client_id, volunteer_id)
 
 A separate profile tool or history tool is not needed. `search_volunteers` already returns each candidate's public profile, and the volunteer's About Me and completed tasks are in the vector database.
 
-**Planned change:** `search_volunteers` will take a `timeslot` (`HH:MM-HH:MM`) instead of `start_time`. It will then keep only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. That is the hard schedule rule and needs no Google call. `check_volunteer_schedule` stays as it is and is called later, only for the best-ranked volunteers.
+**Planned change:** `search_volunteers` will take a `timeslot` (`HH:MM-HH:MM`) instead of `start_time`. It will then keep only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. That is the hard schedule rule and needs no Google call. `check_volunteer_schedule` stays as it is and is called later, only for the best-ranked volunteers. Until then the agent sends `start_time`, and `check_volunteer_schedule` rejects a partial window or an overlapping task before it calls Google.
+
+### Running the agent
+
+The agent is a separate process. From the `backend` folder:
+
+```text
+cd agent
+docker compose up -d                 # Ollama, once per session
+cd ..
+.venv\Scripts\python.exe agent\scripts\seed_demo.py   # demo data, once
+.venv\Scripts\python.exe agent\worker.py              # keep it running
+```
+
+The worker indexes new domain events into the vector database, then takes the oldest `QUEUED` matching request, runs it, and stores the result. It starts the MCP server itself over stdio. The LLM is set by `AGENT_LLM_MODEL` in `.env` (`ollama:qwen2.5:7b` by default, or for example `anthropic:claude-sonnet-5-5` with `ANTHROPIC_API_KEY`). Tavily is used only when `TAVILY_API_KEY` is set.
+
+On a laptop without a dedicated GPU, a local 7B model takes a few minutes per matching request.
 
 `search_volunteers` calls the existing volunteer search. `category` is optional. `date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all, and they only check the volunteer's declared weekly window. `radius_km` is optional, from 1 to 100. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search. There is no request id and no coordinate argument. The call does not create or change a request.
 

@@ -12,8 +12,23 @@ UPSERT_ENTRY = """
 """
 
 
+ENTRY_COLUMNS = "id, volunteer_id, type, category, content"
+
+
 def vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(repr(float(value)) for value in vector) + "]"
+
+
+def _entry_row(row) -> dict:
+    entry_id, volunteer_id, entry_type, category, content, score = row
+    return {
+        "id": entry_id,
+        "volunteer_id": volunteer_id,
+        "type": entry_type,
+        "category": category,
+        "content": content,
+        "score": float(score),
+    }
 
 
 class VectorStore:
@@ -51,6 +66,51 @@ class VectorStore:
             cursor.execute(
                 "DELETE FROM volunteer_embeddings WHERE id = ANY(%s)", (list(entry_ids),)
             )
+
+    def search(
+        self,
+        query_vector: list[float],
+        volunteer_ids: list[int],
+        exclude_ids: list[str],
+        limit: int,
+    ) -> list[dict]:
+        """The entries of these volunteers closest to the query, best first."""
+        if not volunteer_ids:
+            return []
+        with self.connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT {ENTRY_COLUMNS}, 1 - (embedding <=> %s::vector) AS score
+                FROM volunteer_embeddings
+                WHERE volunteer_id = ANY(%s) AND NOT (id = ANY(%s))
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (
+                    vector_literal(query_vector),
+                    list(volunteer_ids),
+                    list(exclude_ids),
+                    vector_literal(query_vector),
+                    limit,
+                ),
+            )
+            return [_entry_row(row) for row in cursor.fetchall()]
+
+    def scores_for(self, query_vector: list[float], volunteer_ids: list[int]) -> list[dict]:
+        """Every entry of these volunteers with its similarity to the query."""
+        if not volunteer_ids:
+            return []
+        with self.connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT {ENTRY_COLUMNS}, 1 - (embedding <=> %s::vector) AS score
+                FROM volunteer_embeddings
+                WHERE volunteer_id = ANY(%s)
+                ORDER BY volunteer_id, score DESC
+                """,
+                (vector_literal(query_vector), list(volunteer_ids)),
+            )
+            return [_entry_row(row) for row in cursor.fetchall()]
 
     def get_cursor(self, name: str) -> int:
         with self.connection.cursor() as cursor:

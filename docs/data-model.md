@@ -331,7 +331,7 @@ VolunteerRequestCompleted
 
 # AI Matching Results
 
-Each search creates a **matching request** (planned). The agent process reads it, works on it, and writes the result back to the same row. Matching happens before a volunteering request exists, so a matching request is not linked to one.
+Each search creates a **matching request**. The agent process reads it, works on it, and writes the result back to the same row. Matching happens before a volunteering request exists, so a matching request is not linked to one.
 
 ```text
 matching_requests
@@ -365,7 +365,7 @@ updated_at
 | error | Why the request failed, when `status` is `FAILED` |
 | created_at, updated_at | Timestamps |
 
-The status values are different from a volunteering request's `PENDING`, so the two are not confused. The agent claims a request with a conditional update from `QUEUED` to `PROCESSING`. Creating a matching request records `MatchingRequested`; finishing it records `MatchingCompleted`.
+The status values are different from a volunteering request's `PENDING`, so the two are not confused. The agent claims a request with a conditional update from `QUEUED` to `PROCESSING`. The events are `MatchingRequested` (created), `MatchingStarted` (claimed), `MatchingCompleted` and `MatchingFailed`.
 
 Travel times are obtained by `check_volunteer_schedule` from Google Maps when the tool runs. They are not stored as columns. The explanation can mention the travel result.
 

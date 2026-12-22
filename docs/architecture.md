@@ -390,7 +390,7 @@ When `radius_km` is omitted, there is no geographic filter. When it is present, 
 
 Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
 
-**Planned change:** `start_time` is replaced by `timeslot` (`HH:MM-HH:MM`). The search then keeps only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. This makes the schedule rule a hard rule before semantic search, without Google. The REST search endpoint keeps its current behavior.
+**Planned change:** `start_time` is replaced by `timeslot` (`HH:MM-HH:MM`). The search then keeps only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. This makes the schedule rule a hard rule before semantic search, without Google. The REST search endpoint keeps its current behavior. Until this change, the agent sends `start_time`, and `check_volunteer_schedule` rejects a partial window or an overlapping task before it calls Google.
 
 ## `check_volunteer_schedule`
 

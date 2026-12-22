@@ -9,3 +9,6 @@ pytest>=8.0
 Werkzeug>=3.0
 mcp[cli]>=2.3,<3
 psycopg[binary]>=3.2,<4
+deepagents>=0.7.54,<0.8
+langchain-ollama>=1.2,<2
+langchain-anthropic>=1.9,<2

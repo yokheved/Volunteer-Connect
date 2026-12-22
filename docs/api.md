@@ -688,7 +688,7 @@ The `status`, `from` and `to` parameters and their validation are the same as in
 
 # AI Matching
 
-These endpoints are planned. Matching runs in the agent process, not inside the HTTP request, so the client creates a matching request and then polls it by id. Several matching requests can run at the same time.
+Matching runs in the agent process (`backend/agent/worker.py`), not inside the HTTP request, so the client creates a matching request and then polls it by id. Several matching requests can run at the same time.
 
 ## Create Matching Request
 
