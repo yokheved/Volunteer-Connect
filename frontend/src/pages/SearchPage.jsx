@@ -1,11 +1,14 @@
 import { useCallback, useState } from "react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import AgentSearch from "../components/AgentSearch";
 import AvailabilityList from "../components/AvailabilityList";
 import { setStoredToken } from "../services/authService";
 import { searchVolunteers } from "../services/clientService";
 import { ALLOWED_CATEGORIES } from "../services/volunteerService";
 
 const RADIUS_OPTIONS = [5, 10, 25, 50];
+const AGENT_MODE = "agent";
+const QUICK_MODE = "quick";
 
 export default function SearchPage({
   prefill,
@@ -42,6 +45,12 @@ export default function SearchPage({
   const [volunteers, setVolunteers] = useState(savedSearch?.volunteers || null);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
+  const [mode, setMode] = useState(savedSearch?.mode || AGENT_MODE);
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    onSearchChange({ ...(savedSearch || {}), mode: nextMode });
+  }
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -74,7 +83,7 @@ export default function SearchPage({
       });
       const found = data.volunteers || [];
       setVolunteers(found);
-      onSearchChange({ filters, place, volunteers: found });
+      onSearchChange({ mode, filters, place, volunteers: found });
     } catch (err) {
       if (err.status === 401) {
         setStoredToken(null);
@@ -91,11 +100,49 @@ export default function SearchPage({
   return (
     <section className="card">
       <h1>Search volunteers</h1>
+      <div className="mode-switch" role="tablist" aria-label="Search type">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === AGENT_MODE}
+          className={mode === AGENT_MODE ? "active" : ""}
+          onClick={() => changeMode(AGENT_MODE)}
+        >
+          Smart match (AI agent)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === QUICK_MODE}
+          className={mode === QUICK_MODE ? "active" : ""}
+          onClick={() => changeMode(QUICK_MODE)}
+        >
+          Quick search
+        </button>
+      </div>
       <p className="lede">
         {prefill && !savedSearch
-          ? "Filled in from your rejected request. Edit the filters and search again."
-          : "Filter by category, time, and location."}
+          ? "Filled in from your rejected request. Edit it and search again."
+          : mode === AGENT_MODE
+            ? "Describe what you need. The agent ranks the volunteers who fit best and explains why."
+            : "Filter by category, time, and location. Results come back right away."}
       </p>
+      {mode === AGENT_MODE ? (
+        <>
+          <AgentSearch
+            prefill={prefill}
+            onLoggedOut={onLoggedOut}
+            onRequestVolunteer={onRequestVolunteer}
+            onViewVolunteer={onViewVolunteer}
+          />
+          <div className="button-row">
+            <button type="button" className="secondary" onClick={onShowProfile}>
+              Back to profile
+            </button>
+          </div>
+        </>
+      ) : null}
+      {mode === QUICK_MODE ? (
       <form onSubmit={handleSearch}>
         <label>
           Category
@@ -159,7 +206,8 @@ export default function SearchPage({
           </button>
         </div>
       </form>
-      {volunteers ? (
+      ) : null}
+      {mode === QUICK_MODE && volunteers ? (
         <div className="search-results">
           {volunteers.length === 0 ? (
             <p className="lede">No volunteers match these filters.</p>

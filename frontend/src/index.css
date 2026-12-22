@@ -114,6 +114,79 @@ textarea {
   font-size: 0.8rem;
 }
 
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.mode-switch button {
+  margin-top: 0;
+  background: #fff;
+  color: #1f2933;
+  border: 1px solid #c5c0b5;
+}
+
+.mode-switch button.active {
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
+}
+
+.matching-wait {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.matching-wait p {
+  margin: 0;
+}
+
+.spinner {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 3px solid #d9d3c7;
+  border-top-color: #1f2933;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.match-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.match-score {
+  flex: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.match-explanation {
+  font-style: italic;
+}
+
 input[readonly] {
   background: #f4f1ea;
   color: #52606d;

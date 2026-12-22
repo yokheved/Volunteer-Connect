@@ -400,13 +400,18 @@ The agent returns at most six volunteers for a search, highest score first. If f
 
 ## Matching results display
 
+The search page has two modes. **Smart match (AI agent)** is the default; **Quick search** is the earlier structured search, which returns results right away without the agent.
+
+In Smart match the client chooses a category, describes the request (at least 30 characters), and may add a date, start time and duration together, and a distance from the profile address. The page sends `POST /api/matching`, then asks `GET /api/matching/{id}` every few seconds and shows a waiting message. The id is kept for the browser session, so leaving the page and coming back keeps waiting. The client can cancel and start a new search.
+
 The client reviews the volunteers the agent returned for the search.
 
 - The list follows the agent's order.
 - The screen shows the first three volunteers.
 - **Show More** reveals the other returned volunteers, at most three more.
 - **Show More** is shown only when more than three volunteers were returned.
-- Each row shows the match information the agent returned, including the score and the written explanation.
+- Each row shows the volunteer's name, city and categories, the score and the agent's explanation, with **Request** and **View profile**.
+- When nobody matched, the page says so and suggests another date, a wider distance, or the quick search. When the agent failed, it offers **Try again**.
 
 ---
 

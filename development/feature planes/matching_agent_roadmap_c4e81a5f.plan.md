@@ -19,7 +19,7 @@ todos:
     status: completed
   - id: stage-5
     content: Matching UI on the search page - request description, polling, 3 results then Show More, score and explanation
-    status: pending
+    status: completed
   - id: stage-6
     content: Requirement 4.3 - show the requests list as a table
     status: pending
