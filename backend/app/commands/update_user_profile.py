@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.commands.location import LocationFieldsSchema
 from app.commands.register_user import format_schema_errors, normalize_roles
+from app.commands.text_rules import require_text
 from app.errors import ForbiddenError, NotFoundError, UnauthorizedError, ValidationError
 from app.models.domain_event import DomainEvent
 from app.models.user import User, utc_now
@@ -90,6 +91,10 @@ class UpdateUserProfile:
             raise ForbiddenError(
                 "Only volunteers can update about_me and monthly_hours_goal"
             )
+        if "VOLUNTEER" in roles:
+            # A volunteer always keeps an About Me, also when the role is just added.
+            sent = payload.get("about_me") if "about_me" in raw else user.about_me
+            require_text(None if sent is marshmallow_missing else sent, "about_me")
 
         password_changed = self._apply_password_change(user, raw, payload)
 

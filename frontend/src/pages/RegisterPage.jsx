@@ -3,6 +3,7 @@ import AddressAutocomplete from "../components/AddressAutocomplete";
 import PasswordField from "../components/PasswordField";
 import { registerUser } from "../services/authService";
 import { joinDisplayName } from "../utils/personName";
+import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
 export default function RegisterPage({ onRegistered, onShowLogin }) {
   const [form, setForm] = useState({
@@ -18,6 +19,7 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
     longitude: null,
     isClient: true,
     isVolunteer: false,
+    about_me: "",
   });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -66,10 +68,15 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
       setError("Select an address from the Google suggestions.");
       return;
     }
+    if (form.isVolunteer && textTooShort(form.about_me)) {
+      setError(`About Me must be at least ${MIN_TEXT_LENGTH} characters.`);
+      return;
+    }
 
     setSubmitting(true);
     try {
       await registerUser({
+        ...(form.isVolunteer ? { about_me: form.about_me.trim() } : {}),
         name: joinDisplayName(form.firstName, form.lastName),
         email: form.email,
         password: form.password,
@@ -174,6 +181,24 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
             Volunteer
           </label>
         </fieldset>
+        {form.isVolunteer ? (
+          <label>
+            About Me
+            <textarea
+              name="about_me"
+              value={form.about_me}
+              onChange={updateField}
+              rows={4}
+              minLength={MIN_TEXT_LENGTH}
+              placeholder="Your experience, what you like to help with, and anything clients should know."
+              required
+            />
+            <span className="hint">
+              At least {MIN_TEXT_LENGTH} characters ({form.about_me.trim().length} so far). It helps
+              match you with suitable requests.
+            </span>
+          </label>
+        ) : null}
         {error ? <p className="error">{error}</p> : null}
         <button type="submit" disabled={submitting}>
           {submitting ? "Registering..." : "Register"}

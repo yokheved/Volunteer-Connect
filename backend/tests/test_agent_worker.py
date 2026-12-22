@@ -43,7 +43,7 @@ def _client_with_matching():
         }
     )
     matching = CreateMatchingRequest().execute(
-        client.id, {"category": "Shopping", "description": "Groceries for my mother"}
+        client.id, {"category": "Shopping", "description": "Weekly groceries for my mother who lives alone"}
     )
     return client.id, matching["id"]
 

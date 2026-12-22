@@ -12,6 +12,7 @@ from marshmallow import (
 
 from app.commands.create_volunteer_request import DATE_PATTERN
 from app.commands.register_user import format_schema_errors
+from app.commands.text_rules import MIN_TEXT_LENGTH
 from app.commands.update_volunteer_availability import TIME_PATTERN
 from app.commands.update_volunteer_categories import ALLOWED_CATEGORIES
 from app.errors import ForbiddenError, NotFoundError, ValidationError
@@ -33,7 +34,14 @@ class CreateMatchingRequestSchema(Schema):
         unknown = RAISE
 
     category = fields.Str(required=True, validate=validate.Length(min=1, max=100))
-    description = fields.Str(required=True, validate=validate.Length(min=1, max=2000))
+    description = fields.Str(
+        required=True,
+        validate=validate.Length(
+            min=MIN_TEXT_LENGTH,
+            max=2000,
+            error=f"description must be {MIN_TEXT_LENGTH} to 2000 characters",
+        ),
+    )
     date = fields.Str(load_default=None)
     start_time = fields.Str(load_default=None)
     duration = fields.Integer(

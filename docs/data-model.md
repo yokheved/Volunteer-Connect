@@ -68,7 +68,7 @@ created_at
 | about_me | Free-text volunteer description |
 | created_at | Account creation timestamp |
 
-`monthly_hours_goal` and `about_me` are mainly relevant when the user has the VOLUNTEER role. `about_me` is required for every volunteer (planned enforcement), because it is the volunteer's main entry in the vector database.
+`monthly_hours_goal` and `about_me` are mainly relevant when the user has the VOLUNTEER role. `about_me` is required for every volunteer, at least 30 characters, because it is the volunteer's main entry in the vector database. A volunteering request `description` is also at least 30 characters.
 
 **Location rules:**
 

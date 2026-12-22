@@ -382,15 +382,13 @@ The project develops two custom MCP tools on one server. Two external MCP servic
 
 ## `search_volunteers`
 
-This tool runs the existing structured volunteer search. Arguments are `client_id` and optional `category`, `date` (`YYYY-MM-DD`), `start_time` (`HH:MM`), and `radius_km` (1–100). There is no shared client id, no request id, and no latitude or longitude argument. It does not call Google and does not create a request.
+This tool runs the structured volunteer search with the hard rules. Arguments are `client_id` and optional `category`, `date` (`YYYY-MM-DD`), `timeslot` (`HH:MM-HH:MM`), and `radius_km` (1–100). There is no shared client id, no request id, and no latitude or longitude argument. It does not call Google and does not create a request.
 
-`date` and `start_time` are sent together or not at all. That pair only checks the volunteer's declared weekly window. Approved tasks, the timeslot length, and travel time stay in `check_volunteer_schedule`.
+`date` and `timeslot` are sent together or not at all. With them, a volunteer is returned only when one weekly availability window covers the whole timeslot and no `APPROVED` request of that volunteer overlaps it. These checks use `app/services/schedule_rules.py`, shared with `check_volunteer_schedule`. Travel time stays in `check_volunteer_schedule`. The REST search endpoint accepts an optional `end_time` with the same meaning and keeps its old behavior without it.
 
 When `radius_km` is omitted, there is no geographic filter. When it is present, the tool loads the client's stored latitude and longitude and passes those coordinates with the radius into the existing search. If the client has no stored coordinates, the tool returns an error and does not search.
 
-Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
-
-**Planned change:** `start_time` is replaced by `timeslot` (`HH:MM-HH:MM`). The search then keeps only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it. This makes the schedule rule a hard rule before semantic search, without Google. The REST search endpoint keeps its current behavior. Until this change, the agent sends `start_time`, and `check_volunteer_schedule` rejects a partial window or an overlapping task before it calls Google.
+Checking that the user exists and has the CLIENT role does not prove the caller is that client. The agent passes the `client_id` stored on the matching request, which the backend took from the authenticated client's JWT. The MCP server runs only as a child process of the agent, over stdio, and must not be exposed to other callers.
 
 ## `check_volunteer_schedule`
 
@@ -430,7 +428,7 @@ Tavily is an external web-search MCP service. The agent may call it when matchin
 - **Google Maps MCP** supplies distance and travel time when `check_volunteer_schedule` calls it.
 - **Agent process** (`backend/agent/`) indexes the vector database from domain events, claims matching requests, runs the hard rules, semantic retrieval and schedule checks, and stores the result.
 - **LLM** ranks at most seven volunteers, returns at most six with explanations, and follows the privacy rule.
-- **`search_volunteers`** runs the hard rules: category, radius, and (planned) the whole timeslot in availability with no overlapping approved task. It does not call Google.
+- **`search_volunteers`** runs the hard rules: category, radius, and the whole timeslot in availability with no overlapping approved task. It does not call Google.
 - **`check_volunteer_schedule`** judges who can reach the client at the searched time. It calls Google Maps. It does not take a request id.
 - **Vector database** stores About Me and completed-task entries with the `volunteer_id`.
 - **Flask** validates the signed-in client, stores volunteering requests and matching requests, and enforces status changes. `backend/app` never imports from `backend/agent`; the agent uses the app's repositories and queries.

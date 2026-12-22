@@ -34,6 +34,7 @@ VOLUNTEER = {
     "confirm_password": "password",
     "phone": "0500000203",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **OTHER_PLACE,
 }
 
@@ -44,6 +45,7 @@ VOLUNTEER_ONLY = {
     "confirm_password": "password",
     "phone": "0500000204",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -54,10 +56,11 @@ BOTH_ROLES = {
     "confirm_password": "password",
     "phone": "0500000205",
     "roles": ["CLIENT", "VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
-VALID_DESCRIPTION = "Help with grocery shopping."
+VALID_DESCRIPTION = "Help with weekly grocery shopping for my mother."
 PRIVATE_FIELDS = ("email", "phone", "password", "password_hash")
 THURSDAY_MORNING = [
     {"day_of_week": "THURSDAY", "start_time": "09:00", "end_time": "13:00"}
@@ -324,6 +327,7 @@ def test_validation_failures_return_400_and_write_nothing(client, app):
         _valid_body(volunteer_id, category="Not A Category"),
         _valid_body(volunteer_id, duration=0),
         _valid_body(volunteer_id, description="   "),
+        _valid_body(volunteer_id, description="Groceries for my mother"),
         _valid_body(client_id),
         _valid_body(volunteer_id, client_id=client_id),
         _valid_body(volunteer_id, status="APPROVED"),

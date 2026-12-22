@@ -146,7 +146,7 @@ Volunteers can write a free-text description containing information such as:
 - Relevant abilities
 - Preferred volunteering activities
 
-About Me is required for every volunteer (planned enforcement: registration and profile updates reject an empty About Me while the user has the VOLUNTEER role). It is embedded into the vector database and used by the RAG system. When the volunteer saves a new About Me, the agent process replaces the stored entry.
+About Me is required for every volunteer and must be at least 30 characters. Registration with the VOLUNTEER role, and every profile save while the user has that role (including the save that adds it), reject a missing or shorter About Me. A client-only user cannot send one. It is embedded into the vector database and used by the RAG system. When the volunteer saves a new About Me, the agent process replaces the stored entry.
 
 ---
 
@@ -400,13 +400,20 @@ The agent returns at most six volunteers for a search, highest score first. If f
 
 ## Matching results display
 
+The search page has two modes. **Smart match (AI agent)** is the default; **Quick search** is the earlier structured search, which returns results right away without the agent.
+
+In Smart match the client chooses a category, describes the request (at least 30 characters), and may add a date, start time and duration together, and a distance from the profile address. The page sends `POST /api/matching`, then asks `GET /api/matching/{id}` every few seconds and shows a waiting message. The id is kept for the browser session, so leaving the page and coming back keeps waiting. The client can cancel and start a new search.
+
 The client reviews the volunteers the agent returned for the search.
 
 - The list follows the agent's order.
 - The screen shows the first three volunteers.
 - **Show More** reveals the other returned volunteers, at most three more.
 - **Show More** is shown only when more than three volunteers were returned.
-- Each row shows the match information the agent returned, including the score and the written explanation.
+- The results are a table (requirement 4.3) with the rank, the volunteer (name, city, categories), the **match level**, the agent's explanation, and **Request** / **View profile**.
+- The match level is the agent's 0–100 score, a bar, and a label: **High match** (80+), **Good match** (60–79) or **Partial match** (below 60). The thresholds are `MATCH_LEVELS` in `frontend/src/utils/matching.js`.
+- On a narrow screen each row becomes a stacked card with the column names as labels.
+- When nobody matched, the page says so and suggests another date, a wider distance, or the quick search. When the agent failed, it offers **Try again**.
 
 ---
 
@@ -416,11 +423,9 @@ The project develops two custom MCP tools on one server: `search_volunteers` and
 
 ## `search_volunteers`
 
-The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `start_time`, and `radius_km`. There is no request id and no coordinate argument.
+The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `timeslot`, and `radius_km`. There is no request id and no coordinate argument.
 
-`date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all. They only check the volunteer's declared weekly window. Approved tasks, the timeslot length, and travel time stay in `check_volunteer_schedule`.
-
-Planned change: `start_time` becomes `timeslot` (`HH:MM-HH:MM`). The tool then keeps only volunteers whose availability covers the whole timeslot and who have no overlapping approved task, without calling Google.
+`date` (`YYYY-MM-DD`) and `timeslot` (`HH:MM-HH:MM`) are sent together or not at all. With them, the tool keeps only volunteers whose availability covers the whole timeslot and who have no overlapping approved task, without calling Google. Travel time stays in `check_volunteer_schedule`.
 
 `radius_km` is optional, from 1 to 100. When it is omitted, there is no geographic filter. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search.
 

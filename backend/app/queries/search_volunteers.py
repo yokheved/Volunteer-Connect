@@ -7,8 +7,10 @@ from app.commands.update_volunteer_categories import ALLOWED_CATEGORIES
 from app.errors import ForbiddenError, NotFoundError, ValidationError
 from app.persistence.availability_repository import AvailabilityRepository
 from app.persistence.category_repository import CategoryRepository
+from app.persistence.request_repository import RequestRepository
 from app.persistence.user_repository import UserRepository
 from app.services.availability_match import matches_availability, weekday_name
+from app.services.schedule_rules import overlaps_slot, slot_in_availability
 
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EARTH_RADIUS_KM = 6371.0
@@ -23,10 +25,12 @@ class SearchVolunteers:
         users: UserRepository | None = None,
         categories: CategoryRepository | None = None,
         availability: AvailabilityRepository | None = None,
+        requests: RequestRepository | None = None,
     ):
         self.users = users or UserRepository()
         self.categories = categories or CategoryRepository()
         self.availability = availability or AvailabilityRepository()
+        self.requests = requests or RequestRepository()
 
     def execute(self, user_id: int, filters: dict) -> dict:
         user = self.users.get_by_id(user_id)
@@ -51,6 +55,7 @@ class SearchVolunteers:
         category = _optional_text(filters.get("category"))
         date_value = _optional_text(filters.get("date"))
         start_time = _optional_text(filters.get("start_time"))
+        end_time = _optional_text(filters.get("end_time"))
         latitude_text = _optional_text(filters.get("latitude"))
         longitude_text = _optional_text(filters.get("longitude"))
         radius_text = _optional_text(filters.get("radius_km"))
@@ -61,11 +66,17 @@ class SearchVolunteers:
         if (date_value is None) != (start_time is None):
             raise ValidationError("date and start_time must be sent together")
 
+        if end_time is not None and start_time is None:
+            raise ValidationError("end_time requires date and start_time")
+
         weekday = None
         minutes = None
+        slot = None
         if date_value is not None:
             weekday = _weekday_from_date(date_value)
             minutes = _minutes_from_time(start_time)
+            if end_time is not None:
+                slot = _slot(date_value, start_time, end_time)
 
         if (latitude_text is None) != (longitude_text is None):
             raise ValidationError("latitude and longitude must be sent together")
@@ -88,6 +99,7 @@ class SearchVolunteers:
             "category": category,
             "weekday": weekday,
             "minutes": minutes,
+            "slot": slot,
             "origin": origin,
             "radius_km": radius_km,
         }
@@ -103,7 +115,14 @@ class SearchVolunteers:
             )
             if distance > parsed["radius_km"]:
                 return False
-        if parsed["weekday"] is not None:
+        if parsed["slot"] is not None:
+            start, end = parsed["slot"]
+            if not slot_in_availability(windows, start, end):
+                return False
+            approved = self.requests.list_approved_for_volunteer_on(candidate.id, start.date())
+            if any(overlaps_slot(request, start, end) for request in approved):
+                return False
+        elif parsed["weekday"] is not None:
             if not matches_availability(
                 windows, parsed["weekday"], parsed["minutes"]
             ):
@@ -168,10 +187,21 @@ def _weekday_from_date(value: str) -> str:
     return weekday_name(parsed.date())
 
 
-def _minutes_from_time(value: str) -> int:
+def _minutes_from_time(value: str, name: str = "start_time") -> int:
     if not TIME_PATTERN.fullmatch(value):
-        raise ValidationError("start_time must be HH:MM on a 24-hour clock")
+        raise ValidationError(f"{name} must be HH:MM on a 24-hour clock")
     hour, minute = value.split(":")
     return int(hour) * 60 + int(minute)
+
+
+def _slot(date_value: str, start_time: str, end_time: str) -> tuple[datetime, datetime]:
+    """The searched timeslot; the date and start time are already validated."""
+    _minutes_from_time(end_time, "end_time")
+    day = datetime.strptime(date_value, "%Y-%m-%d")
+    start = datetime.combine(day.date(), datetime.strptime(start_time, "%H:%M").time())
+    end = datetime.combine(day.date(), datetime.strptime(end_time, "%H:%M").time())
+    if end <= start:
+        raise ValidationError("end_time must be after start_time")
+    return start, end
 
 

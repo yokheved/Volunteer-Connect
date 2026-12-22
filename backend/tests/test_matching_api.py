@@ -11,6 +11,9 @@ from app.models.matching_request import DONE, FAILED, PROCESSING, QUEUED, Matchi
 from tests.place_data import FIXTURE_PLACE
 
 
+VOLUNTEER_ABOUT = "I enjoy helping people in my neighborhood with everyday tasks."
+
+
 def _user(client, email, roles):
     client.post(
         "/api/auth/register",
@@ -22,6 +25,7 @@ def _user(client, email, roles):
             "phone": "0500000777",
             "roles": roles,
             **FIXTURE_PLACE,
+            **({"about_me": VOLUNTEER_ABOUT} if "VOLUNTEER" in roles else {}),
         },
     )
     token = client.post(
@@ -31,7 +35,7 @@ def _user(client, email, roles):
 
 
 def _create(client, headers, **overrides):
-    body = {"category": "Shopping", "description": "Help my mother with groceries"}
+    body = {"category": "Shopping", "description": "Help my elderly mother with weekly groceries"}
     body.update(overrides)
     return client.post("/api/matching", headers=headers, json=body)
 
@@ -67,6 +71,7 @@ def test_invalid_requests_are_rejected(client):
 
     assert _create(client, headers, category="Gardening").status_code == 400
     assert _create(client, headers, description="").status_code == 400
+    assert _create(client, headers, description="Too short to search").status_code == 400
     assert _create(client, headers, date="2099-01-12").status_code == 400
     assert _create(client, headers, date="2000-01-01", start_time="10:00", duration=2).status_code == 400
     assert _create(client, headers, date="2099-01-12", start_time="23:00", duration=3).status_code == 400

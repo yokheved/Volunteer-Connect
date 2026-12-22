@@ -92,7 +92,7 @@ def test_search_gets_the_matching_arguments():
         "client_id": 1,
         "category": "Shopping",
         "date": "2099-01-12",
-        "start_time": "10:00",
+        "timeslot": "10:00-12:00",
         "radius_km": 5,
     }
 

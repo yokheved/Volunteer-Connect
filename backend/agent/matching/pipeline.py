@@ -82,7 +82,7 @@ def _search_arguments(matching) -> dict:
     arguments = {"client_id": matching.client_id, "category": matching.category}
     if matching.date is not None:
         arguments["date"] = matching.date.isoformat()
-        arguments["start_time"] = matching.start_time.strftime("%H:%M")
+        arguments["timeslot"] = timeslot_of(matching)
     if matching.radius_km is not None:
         arguments["radius_km"] = matching.radius_km
     return arguments

@@ -111,22 +111,23 @@ def _create_volunteer(volunteer: dict, index: int):
         index,
         ["VOLUNTEER"],
     )
-    user = RegisterUser().execute(registration)
+    user = RegisterUser().execute({**registration, "about_me": volunteer["about_me"]})
 
-    profile = {
-        "current_password": SEED_PASSWORD,
-        "name": registration["name"],
-        "phone": registration["phone"],
-        "roles": ["VOLUNTEER"],
-        "address": registration["address"],
-        "google_place_id": registration["google_place_id"],
-        "latitude": registration["latitude"],
-        "longitude": registration["longitude"],
-        "about_me": volunteer["about_me"],
-    }
     if volunteer.get("monthly_hours_goal"):
-        profile["monthly_hours_goal"] = volunteer["monthly_hours_goal"]
-    UpdateUserProfile().execute(user.id, profile)
+        UpdateUserProfile().execute(
+            user.id,
+            {
+                "current_password": SEED_PASSWORD,
+                "name": registration["name"],
+                "phone": registration["phone"],
+                "roles": ["VOLUNTEER"],
+                "address": registration["address"],
+                "google_place_id": registration["google_place_id"],
+                "latitude": registration["latitude"],
+                "longitude": registration["longitude"],
+                "monthly_hours_goal": volunteer["monthly_hours_goal"],
+            },
+        )
 
     UpdateVolunteerCategories().execute(user.id, {"categories": volunteer["categories"]})
     UpdateVolunteerAvailability().execute(
