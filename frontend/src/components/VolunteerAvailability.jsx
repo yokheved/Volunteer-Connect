@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ErrorText, Notice } from "./Messages";
 import { setStoredToken } from "../services/authService";
 import {
   DAYS_OF_WEEK,
@@ -156,7 +158,7 @@ export default function VolunteerAvailability({ onLoggedOut, canLoad = true }) {
     return (
       <section className="card">
         <h2>Availability</h2>
-        <p>Loading availability...</p>
+        <p className="lede">Loading availability...</p>
       </section>
     );
   }
@@ -165,12 +167,13 @@ export default function VolunteerAvailability({ onLoggedOut, canLoad = true }) {
     return (
       <section className="card">
         <h2>Availability</h2>
-        {error ? <p className="error">{error}</p> : (
-          <p className="error">Availability could not be loaded.</p>
-        )}
-        <button type="button" className="secondary" onClick={loadAvailability}>
-          Try again
-        </button>
+        <ErrorText>{error || "Availability could not be loaded."}</ErrorText>
+        <div className="button-row">
+          <button type="button" className="secondary" onClick={loadAvailability}>
+            <RotateCcw aria-hidden="true" size={18} />
+            Try again
+          </button>
+        </div>
       </section>
     );
   }
@@ -182,63 +185,69 @@ export default function VolunteerAvailability({ onLoggedOut, canLoad = true }) {
       {!canLoad ? (
         <p className="lede">Save your profile to keep this availability.</p>
       ) : null}
-      {notice ? <p className="notice">{notice}</p> : null}
+      {notice ? <Notice>{notice}</Notice> : null}
       <form onSubmit={handleSave}>
         {windows.length === 0 ? (
           <p className="lede">No availability windows yet.</p>
         ) : (
-          windows.map((window) => (
-            <div className="availability-row" key={window.key}>
-              <label>
-                Day
-                <select
-                  value={window.day_of_week}
-                  onChange={(event) =>
-                    updateWindow(window.key, "day_of_week", event.target.value)
-                  }
+          windows.map((window, index) => {
+            // Every row has the same fields, so screen readers also hear the row number.
+            const row = <span className="visually-hidden">, window {index + 1}</span>;
+            return (
+              <div className="availability-row" key={window.key}>
+                <label>
+                  <span>Day{row}</span>
+                  <select
+                    value={window.day_of_week}
+                    onChange={(event) =>
+                      updateWindow(window.key, "day_of_week", event.target.value)
+                    }
+                  >
+                    {DAYS_OF_WEEK.map((day) => (
+                      <option key={day} value={day}>
+                        {DAY_LABELS[day]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Start{row}</span>
+                  <input
+                    type="time"
+                    value={window.start_time}
+                    onChange={(event) =>
+                      updateWindow(window.key, "start_time", event.target.value)
+                    }
+                    required
+                  />
+                </label>
+                <label>
+                  <span>End{row}</span>
+                  <input
+                    type="time"
+                    value={window.end_time}
+                    onChange={(event) =>
+                      updateWindow(window.key, "end_time", event.target.value)
+                    }
+                    required
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="icon-button danger-ghost"
+                  onClick={() => removeWindow(window.key)}
+                  aria-label={`Remove window ${index + 1}`}
                 >
-                  {DAYS_OF_WEEK.map((day) => (
-                    <option key={day} value={day}>
-                      {DAY_LABELS[day]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Start
-                <input
-                  type="time"
-                  value={window.start_time}
-                  onChange={(event) =>
-                    updateWindow(window.key, "start_time", event.target.value)
-                  }
-                  required
-                />
-              </label>
-              <label>
-                End
-                <input
-                  type="time"
-                  value={window.end_time}
-                  onChange={(event) =>
-                    updateWindow(window.key, "end_time", event.target.value)
-                  }
-                  required
-                />
-              </label>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => removeWindow(window.key)}
-              >
-                Remove
-              </button>
-            </div>
-          ))
+                  <Trash2 aria-hidden="true" size={18} />
+                </button>
+              </div>
+            );
+          })
         )}
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
         <div className="button-row">
           <button type="button" className="secondary" onClick={addWindow}>
+            <Plus aria-hidden="true" size={18} />
             Add window
           </button>
           <button type="submit" disabled={saving || !canLoad || loading || !loaded}>

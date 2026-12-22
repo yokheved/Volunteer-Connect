@@ -1,7 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { Search, Send, Sparkles, UserRound } from "lucide-react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
 import AgentSearch from "../components/AgentSearch";
 import AvailabilityList from "../components/AvailabilityList";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import { setStoredToken } from "../services/authService";
 import { searchVolunteers } from "../services/clientService";
 import { ALLOWED_CATEGORIES } from "../services/volunteerService";
@@ -9,13 +12,16 @@ import { ALLOWED_CATEGORIES } from "../services/volunteerService";
 const RADIUS_OPTIONS = [5, 10, 25, 50];
 const AGENT_MODE = "agent";
 const QUICK_MODE = "quick";
+const MODES = [
+  { id: AGENT_MODE, label: "Smart match (AI agent)", icon: Sparkles },
+  { id: QUICK_MODE, label: "Quick search", icon: Search },
+];
 
 export default function SearchPage({
   prefill,
   savedSearch,
   onSearchChange,
   onLoggedOut,
-  onShowProfile,
   onRequestVolunteer,
   onViewVolunteer,
 }) {
@@ -46,10 +52,25 @@ export default function SearchPage({
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [mode, setMode] = useState(savedSearch?.mode || AGENT_MODE);
+  const tabRefs = useRef({});
 
   function changeMode(nextMode) {
     setMode(nextMode);
     onSearchChange({ ...(savedSearch || {}), mode: nextMode });
+  }
+
+  // Arrow keys move between the tabs, as in the WAI-ARIA tabs pattern.
+  function handleTabKey(event) {
+    const index = MODES.findIndex((item) => item.id === mode);
+    let next = null;
+    if (event.key === "ArrowRight") next = MODES[(index + 1) % MODES.length];
+    if (event.key === "ArrowLeft") next = MODES[(index - 1 + MODES.length) % MODES.length];
+    if (event.key === "Home") next = MODES[0];
+    if (event.key === "End") next = MODES[MODES.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    changeMode(next.id);
+    tabRefs.current[next.id]?.focus();
   }
 
   function updateField(event) {
@@ -98,136 +119,148 @@ export default function SearchPage({
   }
 
   return (
-    <section className="card">
-      <h1>Search volunteers</h1>
-      <div className="mode-switch" role="tablist" aria-label="Search type">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === AGENT_MODE}
-          className={mode === AGENT_MODE ? "active" : ""}
-          onClick={() => changeMode(AGENT_MODE)}
-        >
-          Smart match (AI agent)
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === QUICK_MODE}
-          className={mode === QUICK_MODE ? "active" : ""}
-          onClick={() => changeMode(QUICK_MODE)}
-        >
-          Quick search
-        </button>
+    <div className="page">
+      <PageHeader
+        title="Find a volunteer"
+        subtitle={
+          prefill && !savedSearch
+            ? "Filled in from your rejected request. Edit it and search again."
+            : mode === AGENT_MODE
+              ? "Describe what you need. The agent ranks the volunteers who fit best and explains why."
+              : "Filter by category, time, and location. Results come back right away."
+        }
+        backTo="/"
+      />
+      <div className="tabs" role="tablist" aria-label="Search type">
+        {MODES.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            ref={(node) => {
+              tabRefs.current[id] = node;
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={mode === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={mode === id ? 0 : -1}
+            className={mode === id ? "tab active" : "tab"}
+            onClick={() => changeMode(id)}
+            onKeyDown={handleTabKey}
+          >
+            <Icon aria-hidden="true" size={18} />
+            {label}
+          </button>
+        ))}
       </div>
-      <p className="lede">
-        {prefill && !savedSearch
-          ? "Filled in from your rejected request. Edit it and search again."
-          : mode === AGENT_MODE
-            ? "Describe what you need. The agent ranks the volunteers who fit best and explains why."
-            : "Filter by category, time, and location. Results come back right away."}
-      </p>
-      {mode === AGENT_MODE ? (
-        <>
+      <section
+        className="card"
+        role="tabpanel"
+        id={`panel-${mode}`}
+        aria-labelledby={`tab-${mode}`}
+      >
+        {mode === AGENT_MODE ? (
           <AgentSearch
             prefill={prefill}
             onLoggedOut={onLoggedOut}
             onRequestVolunteer={onRequestVolunteer}
             onViewVolunteer={onViewVolunteer}
           />
-          <div className="button-row">
-            <button type="button" className="secondary" onClick={onShowProfile}>
-              Back to profile
-            </button>
-          </div>
-        </>
-      ) : null}
-      {mode === QUICK_MODE ? (
-      <form onSubmit={handleSearch}>
-        <label>
-          Category
-          <select name="category" value={filters.category} onChange={updateField}>
-            <option value="">Any category</option>
-            {ALLOWED_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Date
-          <input
-            name="date"
-            type="date"
-            value={filters.date}
-            onChange={updateField}
-          />
-        </label>
-        <label>
-          Start time
-          <input
-            name="start_time"
-            type="time"
-            value={filters.start_time}
-            onChange={updateField}
-          />
-        </label>
-        <AddressAutocomplete
-          id="search-location"
-          label="Location"
-          value={filters.locationText}
-          onChange={handleLocationText}
-          onPlaceSelected={handlePlaceSelected}
-          onPlaceCleared={handlePlaceCleared}
-        />
-        <label>
-          Distance
-          <select
-            name="radius_km"
-            value={filters.radius_km}
-            onChange={updateField}
-            disabled={!place}
-          >
-            {RADIUS_OPTIONS.map((km) => (
-              <option key={km} value={String(km)}>
-                Within {km} km
-              </option>
-            ))}
-          </select>
-        </label>
-        {error ? <p className="error">{error}</p> : null}
-        <div className="button-row">
-          <button type="submit" disabled={searching}>
-            {searching ? "Searching..." : "Search"}
-          </button>
-          <button type="button" className="secondary" onClick={onShowProfile}>
-            Back to profile
-          </button>
-        </div>
-      </form>
-      ) : null}
+        ) : (
+          <form onSubmit={handleSearch}>
+            <div className="form-grid">
+              <label>
+                Category
+                <select name="category" value={filters.category} onChange={updateField}>
+                  <option value="">Any category</option>
+                  {ALLOWED_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input name="date" type="date" value={filters.date} onChange={updateField} />
+              </label>
+              <label>
+                Start time
+                <input
+                  name="start_time"
+                  type="time"
+                  value={filters.start_time}
+                  onChange={updateField}
+                />
+              </label>
+              <label>
+                Distance
+                <select
+                  name="radius_km"
+                  value={filters.radius_km}
+                  onChange={updateField}
+                  disabled={!place}
+                >
+                  {RADIUS_OPTIONS.map((km) => (
+                    <option key={km} value={String(km)}>
+                      Within {km} km
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <AddressAutocomplete
+              id="search-location"
+              label="Location"
+              value={filters.locationText}
+              onChange={handleLocationText}
+              onPlaceSelected={handlePlaceSelected}
+              onPlaceCleared={handlePlaceCleared}
+            />
+            {error ? <ErrorText>{error}</ErrorText> : null}
+            <div className="button-row">
+              <button type="submit" disabled={searching}>
+                <Search aria-hidden="true" size={18} />
+                {searching ? "Searching..." : "Search"}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
       {mode === QUICK_MODE && volunteers ? (
-        <div className="search-results">
-          {volunteers.length === 0 ? (
-            <p className="lede">No volunteers match these filters.</p>
-          ) : (
-            volunteers.map((volunteer) => (
-              <article className="search-result" key={volunteer.id}>
-                <h2>{volunteer.name}</h2>
-                <p>{volunteer.address}</p>
-                {volunteer.about_me ? <p>{volunteer.about_me}</p> : null}
-                <p>
-                  {volunteer.categories.length
-                    ? volunteer.categories.join(", ")
-                    : "No categories"}
+        <section className="results" aria-labelledby="quick-results-title">
+          <h2 id="quick-results-title">
+            {volunteers.length === 0
+              ? "No volunteers match these filters."
+              : `${volunteers.length} ${volunteers.length === 1 ? "volunteer" : "volunteers"} found`}
+          </h2>
+          <div className="card-grid">
+            {volunteers.map((volunteer) => (
+              <article className="card result-card" key={volunteer.id}>
+                <h3 dir="auto">{volunteer.name}</h3>
+                <p className="muted" dir="auto">
+                  {volunteer.address}
                 </p>
+                {volunteer.categories.length ? (
+                  <ul className="tag-list" aria-label="Categories">
+                    {volunteer.categories.map((category) => (
+                      <li key={category} className="tag">
+                        {category}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted">No categories</p>
+                )}
+                {volunteer.about_me ? (
+                  <p className="clamp" dir="auto">
+                    {volunteer.about_me}
+                  </p>
+                ) : null}
                 <AvailabilityList windows={volunteer.availability} />
-                <div className="button-row">
-                  <button
-                    type="button"
-                    onClick={() => onRequestVolunteer(volunteer)}
-                  >
+                <div className="button-row card-actions">
+                  <button type="button" onClick={() => onRequestVolunteer(volunteer)}>
+                    <Send aria-hidden="true" size={18} />
                     Request
                   </button>
                   <button
@@ -235,14 +268,15 @@ export default function SearchPage({
                     className="secondary"
                     onClick={() => onViewVolunteer(volunteer.id)}
                   >
+                    <UserRound aria-hidden="true" size={18} />
                     View profile
                   </button>
                 </div>
               </article>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        </section>
       ) : null}
-    </section>
+    </div>
   );
 }

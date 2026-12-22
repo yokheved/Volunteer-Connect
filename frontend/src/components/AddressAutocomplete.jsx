@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { loadGooglePlaces } from "../services/googlePlaces";
+import { ErrorText } from "./Messages";
 
-const FOCUS_BROWN = "#6b5344";
-const REST_BORDER = "#c5c0b5";
+const FOCUS_COLOR = "#0F766E";
+const REST_BORDER = "#CBD5E1";
 
 function isBlue(color) {
   const match = String(color).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -13,7 +14,7 @@ function isBlue(color) {
   return blue > 120 && blue > red + 30 && blue > green + 20;
 }
 
-function paintFocusBrown(widget) {
+function paintFocusColor(widget) {
   const root = widget.shadowRoot;
   if (!root) return;
   const nodes = [widget, ...root.querySelectorAll("*")];
@@ -23,8 +24,8 @@ function paintFocusBrown(widget) {
     const blueOutline = isBlue(style.outlineColor);
     const blueShadow = isBlue(style.boxShadow);
     if (!blueBorder && !blueOutline && !blueShadow) continue;
-    if (blueBorder) node.style.setProperty("border-color", FOCUS_BROWN, "important");
-    if (blueOutline) node.style.setProperty("outline-color", FOCUS_BROWN, "important");
+    if (blueBorder) node.style.setProperty("border-color", FOCUS_COLOR, "important");
+    if (blueOutline) node.style.setProperty("outline-color", FOCUS_COLOR, "important");
     if (blueShadow) node.style.setProperty("box-shadow", "none", "important");
   }
 }
@@ -36,22 +37,23 @@ function installAddressStyles(widget) {
   style.dataset.addressFocus = "true";
   style.textContent = `
     :host {
-      --gmp-mat-color-primary: ${FOCUS_BROWN} !important;
+      --gmp-mat-color-primary: ${FOCUS_COLOR} !important;
       --gmp-mat-color-outline: ${REST_BORDER} !important;
-      --md-sys-color-primary: ${FOCUS_BROWN} !important;
+      --md-sys-color-primary: ${FOCUS_COLOR} !important;
     }
     :host(:focus-within) {
-      border-color: ${FOCUS_BROWN} !important;
-      outline-color: ${FOCUS_BROWN} !important;
+      border-color: ${FOCUS_COLOR} !important;
+      outline-color: ${FOCUS_COLOR} !important;
     }
     input, textarea {
+      unicode-bidi: plaintext;
       border-color: ${REST_BORDER} !important;
       outline: none !important;
       box-shadow: none !important;
     }
     input:focus, input:focus-visible, textarea:focus {
-      border-color: ${FOCUS_BROWN} !important;
-      outline-color: ${FOCUS_BROWN} !important;
+      border-color: ${FOCUS_COLOR} !important;
+      outline-color: ${FOCUS_COLOR} !important;
       box-shadow: none !important;
     }
   `;
@@ -98,8 +100,8 @@ export default function AddressAutocomplete({
         hostRef.current.replaceChildren(widget);
         installAddressStyles(widget);
         widget.addEventListener("focusin", () => {
-          paintFocusBrown(widget);
-          window.requestAnimationFrame(() => paintFocusBrown(widget));
+          paintFocusColor(widget);
+          window.requestAnimationFrame(() => paintFocusColor(widget));
         });
 
         widget.addEventListener("input", () => {
@@ -159,7 +161,7 @@ export default function AddressAutocomplete({
     <label htmlFor={id} className="address-field">
       {label}
       <div ref={hostRef} />
-      {mapsError ? <p className="error">{mapsError}</p> : null}
+      {mapsError ? <ErrorText>{mapsError}</ErrorText> : null}
     </label>
   );
 }

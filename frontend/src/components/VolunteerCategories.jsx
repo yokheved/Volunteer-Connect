@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { ErrorText, Notice } from "./Messages";
 import { setStoredToken } from "../services/authService";
 import {
   ALLOWED_CATEGORIES,
@@ -105,7 +107,7 @@ export default function VolunteerCategories({ onLoggedOut, canLoad = true }) {
     return (
       <section className="card">
         <h2>Volunteering categories</h2>
-        <p>Loading categories...</p>
+        <p className="lede">Loading categories...</p>
       </section>
     );
   }
@@ -114,12 +116,13 @@ export default function VolunteerCategories({ onLoggedOut, canLoad = true }) {
     return (
       <section className="card">
         <h2>Volunteering categories</h2>
-        {error ? <p className="error">{error}</p> : (
-          <p className="error">Categories could not be loaded.</p>
-        )}
-        <button type="button" className="secondary" onClick={loadCategories}>
-          Try again
-        </button>
+        <ErrorText>{error || "Categories could not be loaded."}</ErrorText>
+        <div className="button-row">
+          <button type="button" className="secondary" onClick={loadCategories}>
+            <RotateCcw aria-hidden="true" size={18} />
+            Try again
+          </button>
+        </div>
       </section>
     );
   }
@@ -131,25 +134,29 @@ export default function VolunteerCategories({ onLoggedOut, canLoad = true }) {
       {!canLoad ? (
         <p className="lede">Save your profile to keep these categories.</p>
       ) : null}
-      {notice ? <p className="notice">{notice}</p> : null}
+      {notice ? <Notice>{notice}</Notice> : null}
       <form onSubmit={handleSave}>
         <fieldset>
-          <legend>Categories</legend>
-          {ALLOWED_CATEGORIES.map((category) => (
-            <label className="checkbox" key={category}>
-              <input
-                type="checkbox"
-                checked={selected.includes(category)}
-                onChange={() => toggle(category)}
-              />
-              {category}
-            </label>
-          ))}
+          <legend className="visually-hidden">Categories</legend>
+          <div className="choice-grid">
+            {ALLOWED_CATEGORIES.map((category) => (
+              <label className="checkbox choice" key={category}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(category)}
+                  onChange={() => toggle(category)}
+                />
+                {category}
+              </label>
+            ))}
+          </div>
         </fieldset>
-        {error ? <p className="error">{error}</p> : null}
-        <button type="submit" disabled={saving || !canLoad || loading || !loaded}>
-          {saving ? "Saving..." : "Save categories"}
-        </button>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <div className="button-row">
+          <button type="submit" disabled={saving || !canLoad || loading || !loaded}>
+            {saving ? "Saving..." : "Save categories"}
+          </button>
+        </div>
       </form>
     </section>
   );

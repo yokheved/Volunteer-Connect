@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { RotateCcw, Send, Sparkles, UserRound } from "lucide-react";
+import { ErrorText } from "./Messages";
+import TextAreaField from "./TextAreaField";
 import { setStoredToken } from "../services/authService";
 import { getVolunteer } from "../services/clientService";
 import { createMatchingRequest, getMatchingRequest } from "../services/matchingService";
@@ -170,9 +173,11 @@ export default function AgentSearch({
           It checks availability, experience and travel time. This can take a few minutes; you
           can leave this page and come back.
         </p>
-        <button type="button" className="secondary" onClick={startOver}>
-          Cancel and start a new search
-        </button>
+        <div>
+          <button type="button" className="secondary" onClick={startOver}>
+            Cancel and start a new search
+          </button>
+        </div>
       </div>
     );
   }
@@ -180,7 +185,7 @@ export default function AgentSearch({
   if (finished) {
     return (
       <div className="search-results">
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <ErrorText>{error}</ErrorText> : null}
         {status === "DONE" && results === null && !error ? (
           <p className="lede">Loading the results...</p>
         ) : null}
@@ -217,8 +222,10 @@ export default function AgentSearch({
                         {index + 1}
                       </td>
                       <td data-label="Volunteer">
-                        <strong>{item.volunteer.name}</strong>
-                        <span className="match-sub">{item.volunteer.address}</span>
+                        <strong dir="auto">{item.volunteer.name}</strong>
+                        <span className="match-sub" dir="auto">
+                          {item.volunteer.address}
+                        </span>
                         <span className="match-sub">{item.volunteer.categories.join(", ")}</span>
                       </td>
                       <td data-label="Match level">
@@ -238,17 +245,23 @@ export default function AgentSearch({
                         </div>
                       </td>
                       <td data-label="Why" className="match-explanation">
-                        {item.explanation}
+                        <div dir="auto">{item.explanation}</div>
                       </td>
                       <td data-label="" className="match-actions">
-                        <button type="button" onClick={() => onRequestVolunteer(item.volunteer)}>
+                        <button
+                          type="button"
+                          className="small"
+                          onClick={() => onRequestVolunteer(item.volunteer)}
+                        >
+                          <Send aria-hidden="true" size={16} />
                           Request
                         </button>
                         <button
                           type="button"
-                          className="secondary"
+                          className="secondary small"
                           onClick={() => onViewVolunteer(item.volunteer_id)}
                         >
+                          <UserRound aria-hidden="true" size={16} />
                           View profile
                         </button>
                       </td>
@@ -266,6 +279,7 @@ export default function AgentSearch({
             </button>
           ) : null}
           <button type="button" className="secondary" onClick={startOver}>
+            <RotateCcw aria-hidden="true" size={18} />
             {status === "FAILED" ? "Try again" : "New search"}
           </button>
         </div>
@@ -286,41 +300,39 @@ export default function AgentSearch({
           ))}
         </select>
       </label>
-      <label>
-        What do you need?
-        <textarea
-          name="description"
-          value={form.description}
-          onChange={updateField}
-          rows={4}
-          minLength={MIN_TEXT_LENGTH}
-          placeholder="For example: my 85-year-old mother needs patient help with grocery shopping."
-          required
-        />
-        <span className="hint">
-          At least {MIN_TEXT_LENGTH} characters ({form.description.trim().length} so far). The
-          agent matches volunteers by what you write here.
-        </span>
-      </label>
-      <label>
-        Date
-        <input name="date" type="date" value={form.date} onChange={updateField} />
-      </label>
-      <label>
-        Start time
-        <input name="start_time" type="time" value={form.start_time} onChange={updateField} />
-      </label>
-      <label>
-        Duration (hours)
-        <input
-          name="duration"
-          type="number"
-          min="1"
-          max={MAX_DURATION_HOURS}
-          value={form.duration}
-          onChange={updateField}
-        />
-      </label>
+      <TextAreaField
+        label="What do you need?"
+        name="description"
+        value={form.description}
+        onChange={updateField}
+        placeholder="For example: my 85-year-old mother needs patient help with grocery shopping."
+        hint="The agent matches volunteers by what you write here. You can write in Hebrew or English."
+      />
+      <fieldset>
+        <legend>When (optional)</legend>
+        <p className="hint">Fill in all three, or leave them empty.</p>
+        <div className="form-grid form-grid--3">
+          <label>
+            Date
+            <input name="date" type="date" value={form.date} onChange={updateField} />
+          </label>
+          <label>
+            Start time
+            <input name="start_time" type="time" value={form.start_time} onChange={updateField} />
+          </label>
+          <label>
+            Duration (hours)
+            <input
+              name="duration"
+              type="number"
+              min="1"
+              max={MAX_DURATION_HOURS}
+              value={form.duration}
+              onChange={updateField}
+            />
+          </label>
+        </div>
+      </fieldset>
       <label>
         Distance from your address
         <select name="radius_km" value={form.radius_km} onChange={updateField}>
@@ -332,9 +344,10 @@ export default function AgentSearch({
           ))}
         </select>
       </label>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <ErrorText>{error}</ErrorText> : null}
       <div className="button-row">
         <button type="submit" disabled={submitting}>
+          <Sparkles aria-hidden="true" size={18} />
           {submitting ? "Sending..." : "Find volunteers"}
         </button>
       </div>

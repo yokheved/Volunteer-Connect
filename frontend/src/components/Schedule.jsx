@@ -2,7 +2,7 @@ import { SCHEDULE_DAYS, activityEnd, dayTitle, formatTime } from "../utils/reque
 
 export default function Schedule({ days, nameOf }) {
   return (
-    <div className="search-results">
+    <div className="schedule-block">
       <h2>Schedule – next {SCHEDULE_DAYS} days</h2>
       {days.length === 0 ? (
         <p className="lede">Nothing scheduled.</p>
@@ -13,8 +13,10 @@ export default function Schedule({ days, nameOf }) {
               <dt>{dayTitle(day.date)}</dt>
               {day.items.map((request) => (
                 <dd key={request.id}>
-                  {request.start_time}–{formatTime(activityEnd(request))} {request.category} ·{" "}
-                  {nameOf(request)}
+                  <span className="schedule-time">
+                    {request.start_time}–{formatTime(activityEnd(request))}
+                  </span>{" "}
+                  {request.category} · <span dir="auto">{nameOf(request)}</span>
                 </dd>
               ))}
             </div>

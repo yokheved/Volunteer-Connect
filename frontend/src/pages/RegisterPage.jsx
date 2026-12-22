@@ -1,11 +1,16 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import AuthLayout from "../components/AuthLayout";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import PasswordField from "../components/PasswordField";
+import TextAreaField from "../components/TextAreaField";
 import { registerUser } from "../services/authService";
 import { joinDisplayName } from "../utils/personName";
 import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
-export default function RegisterPage({ onRegistered, onShowLogin }) {
+export default function RegisterPage({ onRegistered }) {
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -97,30 +102,36 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
   }
 
   return (
-    <section className="card">
-      <h1>Create an account</h1>
-      <p className="lede">Register as a client, a volunteer, or both.</p>
+    <AuthLayout>
+      <PageHeader
+        title="Create an account"
+        subtitle="Register as a client, a volunteer, or both."
+      />
       <form onSubmit={handleSubmit}>
-        <label>
-          First name
-          <input
-            name="firstName"
-            value={form.firstName}
-            onChange={updateField}
-            autoComplete="given-name"
-            required
-          />
-        </label>
-        <label>
-          Last name
-          <input
-            name="lastName"
-            value={form.lastName}
-            onChange={updateField}
-            autoComplete="family-name"
-            required
-          />
-        </label>
+        <div className="form-grid">
+          <label>
+            First name
+            <input
+              name="firstName"
+              value={form.firstName}
+              onChange={updateField}
+              autoComplete="given-name"
+              dir="auto"
+              required
+            />
+          </label>
+          <label>
+            Last name
+            <input
+              name="lastName"
+              value={form.lastName}
+              onChange={updateField}
+              autoComplete="family-name"
+              dir="auto"
+              required
+            />
+          </label>
+        </div>
         <label>
           Email
           <input
@@ -128,30 +139,40 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
             type="email"
             value={form.email}
             onChange={updateField}
+            autoComplete="email"
             required
           />
         </label>
-        <PasswordField
-          label="Password"
-          name="password"
-          value={form.password}
-          onChange={updateField}
-          minLength={8}
-          autoComplete="new-password"
-          required
-        />
-        <PasswordField
-          label="Confirm password"
-          name="confirm_password"
-          value={form.confirm_password}
-          onChange={updateField}
-          minLength={8}
-          autoComplete="new-password"
-          required
-        />
+        <div className="form-grid">
+          <PasswordField
+            label="Password"
+            name="password"
+            value={form.password}
+            onChange={updateField}
+            minLength={8}
+            autoComplete="new-password"
+            required
+          />
+          <PasswordField
+            label="Confirm password"
+            name="confirm_password"
+            value={form.confirm_password}
+            onChange={updateField}
+            minLength={8}
+            autoComplete="new-password"
+            required
+          />
+        </div>
         <label>
           Phone
-          <input name="phone" value={form.phone} onChange={updateField} required />
+          <input
+            name="phone"
+            type="tel"
+            value={form.phone}
+            onChange={updateField}
+            autoComplete="tel"
+            required
+          />
         </label>
         <AddressAutocomplete
           id="register-address"
@@ -161,7 +182,7 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
           onPlaceCleared={handlePlaceCleared}
         />
         <fieldset>
-          <legend>Roles</legend>
+          <legend>I want to</legend>
           <label className="checkbox">
             <input
               name="isClient"
@@ -169,7 +190,7 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
               checked={form.isClient}
               onChange={updateField}
             />
-            Client
+            Get help (client)
           </label>
           <label className="checkbox">
             <input
@@ -182,34 +203,23 @@ export default function RegisterPage({ onRegistered, onShowLogin }) {
           </label>
         </fieldset>
         {form.isVolunteer ? (
-          <label>
-            About Me
-            <textarea
-              name="about_me"
-              value={form.about_me}
-              onChange={updateField}
-              rows={4}
-              minLength={MIN_TEXT_LENGTH}
-              placeholder="Your experience, what you like to help with, and anything clients should know."
-              required
-            />
-            <span className="hint">
-              At least {MIN_TEXT_LENGTH} characters ({form.about_me.trim().length} so far). It helps
-              match you with suitable requests.
-            </span>
-          </label>
+          <TextAreaField
+            label="About Me"
+            name="about_me"
+            value={form.about_me}
+            onChange={updateField}
+            placeholder="Your experience, what you like to help with, and anything clients should know."
+            hint="It helps match you with suitable requests."
+          />
         ) : null}
-        {error ? <p className="error">{error}</p> : null}
-        <button type="submit" disabled={submitting}>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <button type="submit" className="block" disabled={submitting}>
           {submitting ? "Registering..." : "Register"}
         </button>
       </form>
       <p className="switch">
-        Already have an account?{" "}
-        <button type="button" className="link" onClick={onShowLogin}>
-          Log in
-        </button>
+        Already have an account? <Link to="/login">Log in</Link>
       </p>
-    </section>
+    </AuthLayout>
   );
 }

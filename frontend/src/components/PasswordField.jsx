@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function PasswordField({
   label,
@@ -31,7 +32,7 @@ export default function PasswordField({
           aria-pressed={visible}
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
         >
-          {visible ? "Hide" : "Show"}
+          {visible ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
         </button>
       </span>
     </label>

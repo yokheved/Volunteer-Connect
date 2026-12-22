@@ -417,6 +417,47 @@ The client reviews the volunteers the agent returned for the search.
 
 ---
 
+# User Interface
+
+## Navigation
+
+Each page has its own address, so the browser's Back button, refresh and bookmarks work:
+
+| Path | Page |
+|---|---|
+| `/login`, `/register` | Log in, create an account (only when logged out) |
+| `/` | Your profile |
+| `/dashboard` | Volunteer dashboard |
+| `/client` | Client dashboard |
+| `/requests` | My requests |
+| `/search` | Find a volunteer (Smart match / Quick search) |
+| `/volunteers/{id}` | A volunteer's public profile |
+| `/volunteers/{id}/request` | Send a volunteering request |
+
+Logged-in pages send a user without a token to `/login`. The header shows the links the user's roles allow, and **Log out**. Below 1100px the links move into a menu button. Every page except the profile has a back arrow next to its title. It returns to the previous page, or to a fixed parent page when the page was opened directly.
+
+## Design
+
+- Colors, spacing and radii are CSS variables at the top of `frontend/src/index.css`: teal (`#0F766E`) for actions, coral (`#F97362`) as the accent, on a light gray background.
+- The layout uses the full width up to 72rem. Dashboards, the profile and My requests use two columns on wide screens and one on phones. Forms put short fields side by side when there is room.
+- Buttons have a few kinds: primary (filled teal), secondary (teal outline), danger (red outline) and round icon buttons. Main actions have an icon next to their text.
+
+## Accessibility
+
+- A "Skip to main content" link, a `<nav>` landmark, and `aria-current` on the current page's link.
+- After moving to another page, focus goes to the page title and the tab title changes.
+- Every interactive element has a visible focus ring. Buttons and fields are at least 44px high.
+- Errors use `role="alert"` with an icon, so their meaning does not depend on color alone. Status pills have a dot as well as a color.
+- The search type is a tab list with a tab panel. The arrow keys, Home and End move between the tabs.
+- Free-text hints are linked to their fields with `aria-describedby`. Each availability row's fields include the row number for screen readers.
+- Text colors meet WCAG AA contrast.
+
+## Hebrew text
+
+The interface is in English, and users can write in Hebrew. Text fields and the places that show what users or the agent wrote (names, addresses, About Me, descriptions, the agent's explanation) use `dir="auto"`, so Hebrew runs right to left inside the English page. The text is stored in `NVARCHAR` columns (see `backend/app/persistence/schema.py`), so Hebrew is kept as typed.
+
+---
+
 # Custom MCP Tools
 
 The project develops two custom MCP tools on one server: `search_volunteers` and `check_volunteer_schedule`. A profile tool and a history tool are not needed: `search_volunteers` returns each candidate's public profile, and About Me and completed tasks are in the vector database.

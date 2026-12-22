@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import { ErrorText, Notice } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import PasswordField from "../components/PasswordField";
+import TextAreaField from "../components/TextAreaField";
 import VolunteerAvailability from "../components/VolunteerAvailability";
 import VolunteerCategories from "../components/VolunteerCategories";
 import {
   getCurrentUser,
   loginUser,
-  logoutUser,
   setStoredToken,
   updateCurrentUser,
 } from "../services/authService";
@@ -45,13 +48,7 @@ function roleLabels(roles) {
   return labels.join(", ");
 }
 
-export default function ProfilePage({
-  onLoggedOut,
-  onShowSearch,
-  onShowRequests,
-  onShowDashboard,
-  onShowClientDashboard,
-}) {
+export default function ProfilePage({ onLoggedOut, onProfileSaved }) {
   const [user, setUser] = useState(null);
   const [form, setForm] = useState({
     firstName: "",
@@ -221,6 +218,7 @@ export default function ProfilePage({
     try {
       const profile = await updateCurrentUser(payload);
       showDetails(profile);
+      onProfileSaved(profile);
       setNotice("Profile saved.");
     } catch (err) {
       if (err.status === 401 && isTokenError(err.message)) {
@@ -234,257 +232,243 @@ export default function ProfilePage({
     }
   }
 
-  async function handleLogout() {
-    try {
-      await logoutUser();
-      onLoggedOut();
-    } catch (err) {
-      onLoggedOut(err.message);
-    }
-  }
-
-  if (!user && !error) {
-    return (
-      <section className="card">
-        <p>Loading profile...</p>
-      </section>
-    );
-  }
-
   const savedVolunteer = !!(user?.roles || []).includes("VOLUNTEER");
   const showVolunteerSections = form.isVolunteer;
 
+  const subtitle = {
+    view: "These are your account details.",
+    unlock: "Enter your current password to edit your profile.",
+    edit: "Update your details and save.",
+  }[mode];
+
+  if (!user) {
+    return (
+      <div className="page">
+        <PageHeader title="Your profile" />
+        <section className="card">
+          {error ? <ErrorText>{error}</ErrorText> : <p className="lede">Loading profile...</p>}
+        </section>
+      </div>
+    );
+  }
+
   return (
-    <>
-    <section className="card">
-      <h1>Your profile</h1>
-      {mode === "view" ? (
-        <p className="lede">These are your account details.</p>
-      ) : null}
-      {mode === "unlock" ? (
-        <p className="lede">Enter your current password to edit your profile.</p>
-      ) : null}
-      {notice ? <p className="notice">{notice}</p> : null}
-      {user && mode === "view" ? (
-        <>
-          <dl className="profile">
-            <dt>Email</dt>
-            <dd>{user.email}</dd>
-            <dt>Name</dt>
-            <dd>{user.name}</dd>
-            <dt>Phone</dt>
-            <dd>{user.phone}</dd>
-            <dt>Address</dt>
-            <dd>{user.address}</dd>
-            <dt>Roles</dt>
-            <dd>{roleLabels(user.roles)}</dd>
-            {user.roles.includes("VOLUNTEER") ? (
-              <>
-                <dt>About me</dt>
-                <dd>{user.about_me || "—"}</dd>
-                <dt>Monthly hours goal</dt>
-                <dd>{user.monthly_hours_goal ?? "—"}</dd>
-              </>
-            ) : null}
-          </dl>
-          <div className="button-row">
-            {user.roles.includes("CLIENT") ? (
-              <button type="button" onClick={onShowSearch}>
-                Search volunteers
-              </button>
-            ) : null}
-            {/* With both roles each dashboard is named; with one role it is just "Dashboard". */}
-            {user.roles.includes("VOLUNTEER") ? (
-              <button type="button" onClick={onShowDashboard}>
-                {user.roles.includes("CLIENT") ? "Volunteer dashboard" : "Dashboard"}
-              </button>
-            ) : null}
-            {user.roles.includes("CLIENT") ? (
-              <button type="button" onClick={onShowClientDashboard}>
-                {user.roles.includes("VOLUNTEER") ? "Client dashboard" : "Dashboard"}
-              </button>
-            ) : null}
-            <button type="button" onClick={onShowRequests}>
-              My requests
-            </button>
+    <div className="page">
+      <PageHeader
+        title="Your profile"
+        subtitle={subtitle}
+        actions={
+          mode === "view" ? (
             <button type="button" onClick={startEdit}>
+              <Pencil aria-hidden="true" size={18} />
               Edit profile
             </button>
-            <button type="button" className="secondary" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
-        </>
-      ) : null}
-      {user && mode === "unlock" ? (
-        <form onSubmit={unlockEdit}>
-          <PasswordField
-            label="Current password"
-            name="current_password"
-            value={form.current_password}
-            onChange={updateField}
-            autoComplete="current-password"
-            required
-          />
-          {error ? <p className="error">{error}</p> : null}
-          <div className="button-row">
-            <button type="submit" disabled={submitting}>
-              {submitting ? "Checking..." : "Continue"}
-            </button>
-            <button type="button" className="secondary" onClick={cancelEdit}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : null}
-      {user && mode === "edit" ? (
-        <form onSubmit={handleSubmit}>
-          <label>
-            Email
-            <input value={user.email} readOnly />
-          </label>
-          <label>
-            First name
-            <input
-              name="firstName"
-              value={form.firstName}
-              onChange={updateField}
-              autoComplete="given-name"
-              required
-            />
-          </label>
-          <label>
-            Last name
-            <input
-              name="lastName"
-              value={form.lastName}
-              onChange={updateField}
-              autoComplete="family-name"
-              required
-            />
-          </label>
-          <label>
-            Phone
-            <input name="phone" value={form.phone} onChange={updateField} required />
-          </label>
-          <AddressAutocomplete
-            id="profile-address"
-            value={form.address}
-            onChange={(address) => setForm((current) => ({ ...current, address }))}
-            onPlaceSelected={handlePlaceSelected}
-            onPlaceCleared={handlePlaceCleared}
-          />
-          <fieldset>
-            <legend>Roles</legend>
-            <label className="checkbox">
-              <input
-                name="isClient"
-                type="checkbox"
-                checked={form.isClient}
+          ) : null
+        }
+      />
+      {notice ? <Notice>{notice}</Notice> : null}
+      <div className={showVolunteerSections ? "profile-layout" : "profile-layout single"}>
+        <section className="card" aria-labelledby="account-title">
+          <h2 id="account-title">Account</h2>
+          {mode === "view" ? (
+            <dl className="profile">
+              <dt>Email</dt>
+              <dd>{user.email}</dd>
+              <dt>Name</dt>
+              <dd dir="auto">{user.name}</dd>
+              <dt>Phone</dt>
+              <dd>{user.phone}</dd>
+              <dt>Address</dt>
+              <dd dir="auto">{user.address}</dd>
+              <dt>Roles</dt>
+              <dd>{roleLabels(user.roles)}</dd>
+              {user.roles.includes("VOLUNTEER") ? (
+                <>
+                  <dt>About me</dt>
+                  <dd dir="auto" className="multiline">
+                    {user.about_me || "—"}
+                  </dd>
+                  <dt>Monthly hours goal</dt>
+                  <dd>{user.monthly_hours_goal ?? "—"}</dd>
+                </>
+              ) : null}
+            </dl>
+          ) : null}
+          {mode === "unlock" ? (
+            <form onSubmit={unlockEdit}>
+              <PasswordField
+                label="Current password"
+                name="current_password"
+                value={form.current_password}
                 onChange={updateField}
+                autoComplete="current-password"
+                required
               />
-              Client
-            </label>
-            <label className="checkbox">
-              <input
-                name="isVolunteer"
-                type="checkbox"
-                checked={form.isVolunteer}
-                onChange={updateField}
-              />
-              Volunteer
-            </label>
-          </fieldset>
-          {form.isVolunteer ? (
-            <>
+              {error ? <ErrorText>{error}</ErrorText> : null}
+              <div className="button-row">
+                <button type="submit" disabled={submitting}>
+                  {submitting ? "Checking..." : "Continue"}
+                </button>
+                <button type="button" className="secondary" onClick={cancelEdit}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : null}
+          {mode === "edit" ? (
+            <form onSubmit={handleSubmit}>
               <label>
-                About me
-                <textarea
-                  name="about_me"
-                  value={form.about_me}
+                Email
+                <input value={user.email} readOnly />
+              </label>
+              <div className="form-grid">
+                <label>
+                  First name
+                  <input
+                    name="firstName"
+                    value={form.firstName}
+                    onChange={updateField}
+                    autoComplete="given-name"
+                    dir="auto"
+                    required
+                  />
+                </label>
+                <label>
+                  Last name
+                  <input
+                    name="lastName"
+                    value={form.lastName}
+                    onChange={updateField}
+                    autoComplete="family-name"
+                    dir="auto"
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                Phone
+                <input
+                  name="phone"
+                  type="tel"
+                  value={form.phone}
                   onChange={updateField}
-                  rows={4}
-                  minLength={MIN_TEXT_LENGTH}
+                  autoComplete="tel"
                   required
                 />
-                <span className="hint">
-                  Required, at least {MIN_TEXT_LENGTH} characters ({form.about_me.trim().length} so
-                  far).
-                </span>
               </label>
-              <label>
-                Monthly hours goal
-                <input
-                  name="monthly_hours_goal"
-                  type="number"
-                  min="1"
-                  value={form.monthly_hours_goal}
-                  onChange={updateField}
-                />
-              </label>
-            </>
+              <AddressAutocomplete
+                id="profile-address"
+                value={form.address}
+                onChange={(address) => setForm((current) => ({ ...current, address }))}
+                onPlaceSelected={handlePlaceSelected}
+                onPlaceCleared={handlePlaceCleared}
+              />
+              <fieldset>
+                <legend>Roles</legend>
+                <label className="checkbox">
+                  <input
+                    name="isClient"
+                    type="checkbox"
+                    checked={form.isClient}
+                    onChange={updateField}
+                  />
+                  Client
+                </label>
+                <label className="checkbox">
+                  <input
+                    name="isVolunteer"
+                    type="checkbox"
+                    checked={form.isVolunteer}
+                    onChange={updateField}
+                  />
+                  Volunteer
+                </label>
+              </fieldset>
+              {form.isVolunteer ? (
+                <>
+                  <TextAreaField
+                    label="About me"
+                    name="about_me"
+                    value={form.about_me}
+                    onChange={updateField}
+                    hint="Required for volunteers."
+                  />
+                  <label>
+                    Monthly hours goal
+                    <input
+                      name="monthly_hours_goal"
+                      type="number"
+                      min="1"
+                      value={form.monthly_hours_goal}
+                      onChange={updateField}
+                    />
+                  </label>
+                </>
+              ) : null}
+              {changingPassword ? (
+                <>
+                  <PasswordField
+                    label="New password"
+                    name="new_password"
+                    value={form.new_password}
+                    onChange={updateField}
+                    minLength={8}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <PasswordField
+                    label="Confirm new password"
+                    name="confirm_password"
+                    value={form.confirm_password}
+                    onChange={updateField}
+                    minLength={8}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <div>
+                    <button type="button" className="link" onClick={stopPasswordChange}>
+                      Keep current password
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setChangingPassword(true)}
+                  >
+                    Change password
+                  </button>
+                </div>
+              )}
+              {error ? <ErrorText>{error}</ErrorText> : null}
+              <div className="button-row">
+                <button type="submit" disabled={submitting}>
+                  {submitting ? "Saving..." : "Save profile"}
+                </button>
+                <button type="button" className="secondary" onClick={cancelEdit}>
+                  Cancel
+                </button>
+              </div>
+            </form>
           ) : null}
-          {changingPassword ? (
-            <>
-              <PasswordField
-                label="New password"
-                name="new_password"
-                value={form.new_password}
-                onChange={updateField}
-                minLength={8}
-                autoComplete="new-password"
-                required
-              />
-              <PasswordField
-                label="Confirm new password"
-                name="confirm_password"
-                value={form.confirm_password}
-                onChange={updateField}
-                minLength={8}
-                autoComplete="new-password"
-                required
-              />
-              <button type="button" className="link" onClick={stopPasswordChange}>
-                Keep current password
-              </button>
-            </>
-          ) : (
-            <button type="button" className="secondary" onClick={() => setChangingPassword(true)}>
-              Change password
-            </button>
-          )}
-          {error ? <p className="error">{error}</p> : null}
-          <div className="button-row">
-            <button type="submit" disabled={submitting}>
-              {submitting ? "Saving..." : "Save profile"}
-            </button>
-            <button type="button" className="secondary" onClick={cancelEdit}>
-              Cancel
-            </button>
+        </section>
+        {showVolunteerSections ? (
+          <div className="stack">
+            <VolunteerCategories
+              key={savedVolunteer ? "categories-saved" : "categories-draft"}
+              onLoggedOut={onLoggedOut}
+              canLoad={savedVolunteer}
+            />
+            <VolunteerAvailability
+              key={savedVolunteer ? "availability-saved" : "availability-draft"}
+              onLoggedOut={onLoggedOut}
+              canLoad={savedVolunteer}
+            />
           </div>
-        </form>
-      ) : null}
-      {error && !user ? <p className="error">{error}</p> : null}
-      {user && mode !== "view" ? (
-        <button type="button" className="secondary" onClick={handleLogout}>
-          Log out
-        </button>
-      ) : null}
-    </section>
-    {showVolunteerSections ? (
-      <>
-        <VolunteerCategories
-          key={savedVolunteer ? "categories-saved" : "categories-draft"}
-          onLoggedOut={onLoggedOut}
-          canLoad={savedVolunteer}
-        />
-        <VolunteerAvailability
-          key={savedVolunteer ? "availability-saved" : "availability-draft"}
-          onLoggedOut={onLoggedOut}
-          canLoad={savedVolunteer}
-        />
-      </>
-    ) : null}
-    </>
+        ) : null}
+      </div>
+    </div>
   );
 }
