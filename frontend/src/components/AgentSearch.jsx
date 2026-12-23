@@ -247,7 +247,12 @@ export default function AgentSearch({
                         <button
                           type="button"
                           className="secondary"
-                          onClick={() => onViewVolunteer(item.volunteer_id)}
+                          onClick={() =>
+                            onViewVolunteer(item.volunteer_id, {
+                              score: item.score,
+                              explanation: item.explanation,
+                            })
+                          }
                         >
                           View profile
                         </button>

@@ -14,6 +14,7 @@ function App() {
   const [view, setView] = useState(getStoredToken() ? "profile" : "login");
   const [selectedVolunteer, setSelectedVolunteer] = useState(null);
   const [selectedVolunteerId, setSelectedVolunteerId] = useState(null);
+  const [profileMatch, setProfileMatch] = useState(null);
   const [searchPrefill, setSearchPrefill] = useState(null);
   // The last search (filters and results), so going back shows the same results.
   const [savedSearch, setSavedSearch] = useState(null);
@@ -79,8 +80,9 @@ function App() {
     setView("request");
   }, []);
 
-  const showVolunteerProfile = useCallback((volunteerId) => {
+  const showVolunteerProfile = useCallback((volunteerId, matchInfo) => {
     setSelectedVolunteerId(volunteerId);
+    setProfileMatch(matchInfo || null);
     setNotice("");
     setNoticeIsError(false);
     setView("volunteerProfile");
@@ -160,6 +162,7 @@ function App() {
       {view === "volunteerProfile" && selectedVolunteerId ? (
         <VolunteerProfilePage
           volunteerId={selectedVolunteerId}
+          match={profileMatch}
           onLoggedOut={handleLoggedOut}
           onShowSearch={returnToSearch}
           onRequestVolunteer={showRequest}

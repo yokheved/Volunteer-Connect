@@ -321,7 +321,7 @@ An unfiltered search returns the volunteers and leaves out a client who is also 
 
 `radius_km` is passed to the existing search with the client's stored coordinates. A radius outside 1–100 is rejected. A radius with no stored coordinates returns an error and does not search. The call does not record a domain event.
 
-`date` and `start_time` only check the volunteer's declared weekly window. The MCP server stays closed until the backend binds the tool call to the authenticated client.
+`date` and `timeslot` keep only volunteers whose availability covers the whole timeslot and who have no overlapping approved task. The MCP server stays closed to other callers.
 
 ## check_volunteer_schedule
 

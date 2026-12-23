@@ -14,6 +14,7 @@ from agent.matching.ranker import (
 )
 
 MATCHING = SimpleNamespace(
+    id=1,
     category="Shopping",
     description="עזרה בקניות לאמא שלי",
     date=date(2099, 1, 12),
