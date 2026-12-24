@@ -14,6 +14,7 @@ from tests.rag_fakes import fake_embed
 
 def _matching(with_date=True, radius_km=None):
     return SimpleNamespace(
+        id=1,
         client_id=1,
         category="Shopping",
         description="Help my mother with groceries",

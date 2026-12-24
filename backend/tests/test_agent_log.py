@@ -54,7 +54,7 @@ def _queue_matching():
         }
     )
     matching = CreateMatchingRequest().execute(
-        client.id, {"category": "Shopping", "description": "Groceries for my mother"}
+        client.id, {"category": "Shopping", "description": "Groceries for my mother this week"}
     )
     return matching["id"]
 
@@ -76,7 +76,7 @@ def test_logging_on_writes_the_matching_steps(app, tmp_path, monkeypatch):
 
     text = (log_dir / "agent.log").read_text(encoding="utf-8")
     assert "matching %s received" % matching_id in text
-    assert "description=Groceries for my mother" in text
+    assert "description=Groceries for my mother this week" in text
     assert "hard filter candidates=1 ids=[7]" in text
     assert "vol-7-about volunteer_id=7 score=0.910" in text
     assert "7=0.910" in text

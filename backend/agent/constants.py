@@ -25,3 +25,11 @@ WORKER_POLL_SECONDS = 5
 
 DEFAULT_AGENT_LLM_MODEL = "ollama:qwen2.5:7b"
 LLM_TIMEOUT_SECONDS = 600
+# Ollama's context window for the ranking LLM. Its default (4096) is too small:
+# seven candidates in Hebrew plus the Tavily results come close to it, and Ollama
+# silently cuts the start of the prompt, where the rules are.
+OLLAMA_CONTEXT_TOKENS = 8192
+# Longest reply of the first ranking call, which may only ask for one web search
+# (about 30 tokens). The local model otherwise repeats the same tool call until
+# Ollama aborts with "token repeat limit reached".
+SEARCH_CALL_MAX_TOKENS = 64
