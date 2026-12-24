@@ -621,6 +621,34 @@ VolunteerConnect/
 
 ---
 
+## ▶️ Start the system
+
+Open three Command Prompt windows, in this order. Leave each window running.
+
+1. Backend, from the project folder:
+
+```text
+cd backend
+.venv\Scripts\python.exe run.py
+```
+
+2. Frontend, from the project folder:
+
+```text
+cd frontend
+npm run dev
+```
+
+The app is at `http://localhost:5174`.
+
+3. Agent, from the project folder:
+
+```text
+run-agent.cmd
+```
+
+---
+
 ## 👩‍💻 Authors
 
 ### [Yokheved Rose](mailto:yokheved.rose@gmail.com)

@@ -1,0 +1,8 @@
+client-rivka@seed.volunteerconnect.test \\client
+
+vol-miriam@seed.volunteerconnect.test \\client+volunteer
+
+vol-david@seed.volunteerconnect.test \\volunteer
+
+demo password for all users:
+SeedDemo2026
