@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import AvailabilityList from "../components/AvailabilityList";
 import { setStoredToken } from "../services/authService";
 import { getVolunteer } from "../services/clientService";
+import { matchLevel } from "../utils/matching";
 
 export default function VolunteerProfilePage({
   volunteerId,
+  match,
   onLoggedOut,
   onShowSearch,
   onRequestVolunteer,
@@ -40,6 +42,8 @@ export default function VolunteerProfilePage({
     </button>
   );
 
+  const level = match ? matchLevel(match.score) : null;
+
   if (!volunteer) {
     return (
       <section className="card">
@@ -54,6 +58,27 @@ export default function VolunteerProfilePage({
     <section className="card">
       <h1>{volunteer.name}</h1>
       <p className="lede">{volunteer.address}</p>
+
+      {match ? (
+        <div className="search-results">
+          <h2>Match</h2>
+          <div className={`match-level ${level.tone}`}>
+            <span className="match-score">{match.score}</span>
+            <span>{level.label}</span>
+          </div>
+          <div
+            className={`match-bar ${level.tone}`}
+            role="meter"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={match.score}
+            aria-label={`Match level ${match.score} out of 100`}
+          >
+            <span style={{ width: `${match.score}%` }} />
+          </div>
+          {match.explanation ? <p>{match.explanation}</p> : null}
+        </div>
+      ) : null}
 
       <div className="search-results">
         <h2>About me</h2>

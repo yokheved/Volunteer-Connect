@@ -245,7 +245,7 @@ Street, building number, and other sensitive account information are not exposed
 - Each search result has a **View profile** button. The profile page loads the volunteer's current data from `GET /api/volunteers/{id}`.
 - **Send request** opens the request form for that volunteer.
 - **Back to search** shows the previous filters and results again. A new search from the profile page starts empty.
-- AI matching information is added together with the AI matching feature.
+- Matching information is shown when the profile is opened from a Smart match result: the agent's score, match level, and explanation. A profile opened from Quick search does not show that block. The public profile API stays unchanged.
 
 ---
 
@@ -431,7 +431,7 @@ The agent uses this tool for the structured search. It calls the existing volunt
 
 `radius_km` is optional, from 1 to 100. When it is omitted, there is no geographic filter. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search.
 
-Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
+Checking that the user exists and has the CLIENT role does not prove the caller is that client. The agent passes the `client_id` stored on the matching request, which the backend took from the authenticated client's JWT. The MCP server runs only as a child process of the agent, over stdio, and must not be exposed to other callers.
 
 ## `check_volunteer_schedule`
 
