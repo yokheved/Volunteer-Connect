@@ -73,6 +73,13 @@ def run_once(store, embed, open_tools, ask=None) -> bool:
     return True
 
 
+def reopen_if_closed(store, connect) -> None:
+    """Opens a new vector database connection when the network dropped the old one."""
+    if store.connection.closed:
+        store.connection = connect()
+        logger.info("Reconnected to the vector database")
+
+
 async def _match(matching, store, embed, open_tools, ask) -> list[dict]:
     async with open_tools() as tools:
         candidates = await select_candidates(matching, tools, store, embed)
@@ -85,8 +92,13 @@ def main() -> None:
     from agent.rag.schema import connect, ensure_vector_schema
     from agent.rag.vector_store import VectorStore
     from app import create_app
+    from app.extensions import db
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # httpx and httpx2 (used by the Tavily MCP client) log every request URL,
+    # and the Tavily MCP URL holds the API key.
+    for name in ("httpx", "httpx2"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     application = create_app()
     connection = connect()
     ensure_vector_schema(connection)
@@ -96,14 +108,23 @@ def main() -> None:
 
     try:
         while True:
-            with application.app_context():
-                handled = run_once(store, embed, open_mcp_tools)
+            # A network drop must not stop the worker: log it, drop the broken
+            # connections and try again next round.
+            try:
+                reopen_if_closed(store, connect)
+                with application.app_context():
+                    handled = run_once(store, embed, open_mcp_tools)
+            except Exception as error:
+                logger.warning("Round failed, retrying next round: %s", safe_error(error))
+                with application.app_context():
+                    db.session.remove()
+                handled = False
             if not handled:
                 time.sleep(WORKER_POLL_SECONDS)
     except KeyboardInterrupt:
         logger.info("Agent worker stopped")
     finally:
-        connection.close()
+        store.connection.close()
 
 
 if __name__ == "__main__":

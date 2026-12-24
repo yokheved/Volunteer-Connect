@@ -18,12 +18,16 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     access_logger = configure_logging(app)
 
     uri = app.config.get("SQLALCHEMY_DATABASE_URI") or ""
+    # pool_pre_ping checks a pooled connection before use and replaces it when the
+    # network dropped it (Wi-Fi drop, sleep), instead of failing the query.
     if uri.startswith("mssql+pyodbc"):
         app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+            "pool_pre_ping": True,
             "connect_args": {"timeout": 15},
         }
     elif uri.startswith("mssql"):
         app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+            "pool_pre_ping": True,
             "connect_args": {"login_timeout": 10, "timeout": 10},
         }
     else:

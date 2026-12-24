@@ -58,7 +58,7 @@ In the semantic lines, מרים שטרן should have close entries, including he
 ```json
 {
   "category": "Shopping",
-  "description": "צריך עזרה בקניות השבוע.",
+  "description": "צריך עזרה בקניות השבוע, בכל יום שנוח לכם.",
   "radius_km": 100
 }
 ```
