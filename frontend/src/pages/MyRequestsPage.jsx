@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Check, ListFilter, Search, X } from "lucide-react";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import { getCurrentUser, setStoredToken } from "../services/authService";
 import {
   REQUEST_STATUSES,
@@ -23,16 +26,23 @@ function hasStarted(request) {
   return new Date(year, month - 1, day, hours, minutes) <= new Date();
 }
 
-function RequestCard({ request, otherName, children }) {
+function RequestCard({ request, otherName, prefix = "", children }) {
   return (
-    <article className="search-result">
-      <h2>{otherName}</h2>
+    <article className="card request-card">
+      <h3>
+        {prefix}
+        <span dir="auto">{otherName}</span>
+      </h3>
       <p>
         {request.category} · {formatDate(request.date)} {request.start_time} ·{" "}
         {request.duration}h
       </p>
-      <p>{request.location}</p>
-      <p>{request.description}</p>
+      <p className="muted" dir="auto">
+        {request.location}
+      </p>
+      <p dir="auto" className="multiline">
+        {request.description}
+      </p>
       <div className="request-footer">
         <span className={`status status-${request.status.toLowerCase()}`}>
           {statusLabel(request.status)}
@@ -43,7 +53,7 @@ function RequestCard({ request, otherName, children }) {
   );
 }
 
-export default function MyRequestsPage({ onLoggedOut, onShowProfile, onSearchAgain }) {
+export default function MyRequestsPage({ onLoggedOut, onSearchAgain }) {
   const [roles, setRoles] = useState(null);
   const [requests, setRequests] = useState(null);
   const [statusFilter, setStatusFilter] = useState("");
@@ -96,99 +106,112 @@ export default function MyRequestsPage({ onLoggedOut, onShowProfile, onSearchAga
     await load();
   }
 
+  const statusFilterField = (
+    <label className="inline-field">
+      <ListFilter aria-hidden="true" size={18} />
+      Status
+      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+        <option value="">All</option>
+        {REQUEST_STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {statusLabel(status)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   if (!roles || !requests) {
     return (
-      <section className="card">
-        <h1>My requests</h1>
-        {error ? <p className="error">{error}</p> : <p className="lede">Loading...</p>}
-      </section>
+      <div className="page">
+        <PageHeader title="My requests" backTo="/" />
+        <section className="card">
+          {error ? <ErrorText>{error}</ErrorText> : <p className="lede">Loading...</p>}
+        </section>
+      </div>
     );
   }
 
   const received = requests.filter((request) => request.my_role === "VOLUNTEER");
   const sent = requests.filter((request) => request.my_role === "CLIENT");
+  const both = roles.includes("VOLUNTEER") && roles.includes("CLIENT");
 
   return (
-    <section className="card">
-      <h1>My requests</h1>
-      <form onSubmit={(event) => event.preventDefault()}>
-        <label>
-          Status
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="">All</option>
-            {REQUEST_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {statusLabel(status)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </form>
-      {error ? <p className="error">{error}</p> : null}
+    <div className="page">
+      <PageHeader title="My requests" backTo="/" actions={statusFilterField} />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <div className={both ? "dashboard-grid" : "stack"}>
+        {roles.includes("VOLUNTEER") ? (
+          <section className="stack" aria-labelledby="received-title">
+            <h2 id="received-title">
+              Requests sent to me <span className="count">{received.length}</span>
+            </h2>
+            {received.length === 0 ? (
+              <p className="lede">No requests.</p>
+            ) : (
+              received.map((request) => (
+                <RequestCard key={request.id} request={request} otherName={request.client_name}>
+                  {request.status === "PENDING" ? (
+                    <div className="button-row">
+                      <button
+                        type="button"
+                        className="small"
+                        disabled={busyId === request.id}
+                        onClick={() => decide(approveRequest, request.id)}
+                      >
+                        <Check aria-hidden="true" size={16} />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        className="danger small"
+                        disabled={busyId === request.id}
+                        onClick={() => decide(rejectRequest, request.id)}
+                      >
+                        <X aria-hidden="true" size={16} />
+                        Reject
+                      </button>
+                    </div>
+                  ) : null}
+                </RequestCard>
+              ))
+            )}
+          </section>
+        ) : null}
 
-      {roles.includes("VOLUNTEER") ? (
-        <div className="search-results">
-          <h2>Requests sent to me</h2>
-          {received.length === 0 ? (
-            <p className="lede">No requests.</p>
-          ) : (
-            received.map((request) => (
-              <RequestCard key={request.id} request={request} otherName={request.client_name}>
-                {request.status === "PENDING" ? (
-                  <div className="button-row">
-                    <button
-                      type="button"
-                      disabled={busyId === request.id}
-                      onClick={() => decide(approveRequest, request.id)}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={busyId === request.id}
-                      onClick={() => decide(rejectRequest, request.id)}
-                    >
-                      Reject
-                    </button>
-                  </div>
-                ) : null}
-              </RequestCard>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      {roles.includes("CLIENT") ? (
-        <div className="search-results">
-          <h2>Requests I sent</h2>
-          {sent.length === 0 ? (
-            <p className="lede">No requests.</p>
-          ) : (
-            sent.map((request) => (
-              <RequestCard
-                key={request.id}
-                request={request}
-                otherName={`To: ${request.volunteer_name}`}
-              >
-                {request.status === "REJECTED" && !hasStarted(request) ? (
-                  <div className="button-row">
-                    <button type="button" onClick={() => onSearchAgain(request)}>
-                      Search again
-                    </button>
-                  </div>
-                ) : null}
-              </RequestCard>
-            ))
-          )}
-        </div>
-      ) : null}
-
-      <div className="button-row">
-        <button type="button" className="secondary" onClick={onShowProfile}>
-          Back to profile
-        </button>
+        {roles.includes("CLIENT") ? (
+          <section className="stack" aria-labelledby="sent-title">
+            <h2 id="sent-title">
+              Requests I sent <span className="count">{sent.length}</span>
+            </h2>
+            {sent.length === 0 ? (
+              <p className="lede">No requests.</p>
+            ) : (
+              sent.map((request) => (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  otherName={request.volunteer_name}
+                  prefix="To: "
+                >
+                  {request.status === "REJECTED" && !hasStarted(request) ? (
+                    <div className="button-row">
+                      <button
+                        type="button"
+                        className="small"
+                        onClick={() => onSearchAgain(request)}
+                      >
+                        <Search aria-hidden="true" size={16} />
+                        Search again
+                      </button>
+                    </div>
+                  ) : null}
+                </RequestCard>
+              ))
+            )}
+          </section>
+        ) : null}
       </div>
-    </section>
+    </div>
   );
 }

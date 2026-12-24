@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { Send } from "lucide-react";
 import AvailabilityList from "../components/AvailabilityList";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import { setStoredToken } from "../services/authService";
 import { getVolunteer } from "../services/clientService";
 import { matchLevel } from "../utils/matching";
 
+<<<<<<< HEAD
 export default function VolunteerProfilePage({
   volunteerId,
   match,
@@ -11,6 +15,9 @@ export default function VolunteerProfilePage({
   onShowSearch,
   onRequestVolunteer,
 }) {
+=======
+export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onRequestVolunteer }) {
+>>>>>>> origin/ui-redesign
   const [volunteer, setVolunteer] = useState(null);
   const [error, setError] = useState("");
 
@@ -36,6 +43,7 @@ export default function VolunteerProfilePage({
     };
   }, [volunteerId, onLoggedOut]);
 
+<<<<<<< HEAD
   const backButton = (
     <button type="button" className="secondary" onClick={onShowSearch}>
       Back to search
@@ -44,17 +52,21 @@ export default function VolunteerProfilePage({
 
   const level = match ? matchLevel(match.score) : null;
 
+=======
+>>>>>>> origin/ui-redesign
   if (!volunteer) {
     return (
-      <section className="card">
-        <h1>Volunteer profile</h1>
-        {error ? <p className="error">{error}</p> : <p className="lede">Loading...</p>}
-        <div className="button-row">{backButton}</div>
-      </section>
+      <div className="page">
+        <PageHeader title="Volunteer profile" backTo="/search" />
+        <section className="card">
+          {error ? <ErrorText>{error}</ErrorText> : <p className="lede">Loading...</p>}
+        </section>
+      </div>
     );
   }
 
   return (
+<<<<<<< HEAD
     <section className="card">
       <h1>{volunteer.name}</h1>
       <p className="lede">{volunteer.address}</p>
@@ -83,24 +95,47 @@ export default function VolunteerProfilePage({
       <div className="search-results">
         <h2>About me</h2>
         <p>{volunteer.about_me || "—"}</p>
+=======
+    <div className="page">
+      <PageHeader
+        title={volunteer.name}
+        titleDir="auto"
+        subtitle={volunteer.address}
+        backTo="/search"
+        actions={
+          <button type="button" onClick={() => onRequestVolunteer(volunteer)}>
+            <Send aria-hidden="true" size={18} />
+            Send request
+          </button>
+        }
+      />
+      <div className="dashboard-grid">
+        <section className="card span-2" aria-labelledby="about-title">
+          <h2 id="about-title">About me</h2>
+          <p dir="auto" className="multiline">
+            {volunteer.about_me || "—"}
+          </p>
+        </section>
+        <section className="card" aria-labelledby="categories-title">
+          <h2 id="categories-title">Categories</h2>
+          {volunteer.categories.length ? (
+            <ul className="tag-list">
+              {volunteer.categories.map((category) => (
+                <li key={category} className="tag">
+                  {category}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No categories</p>
+          )}
+        </section>
+        <section className="card" aria-labelledby="availability-title">
+          <h2 id="availability-title">Availability</h2>
+          <AvailabilityList windows={volunteer.availability} />
+        </section>
+>>>>>>> origin/ui-redesign
       </div>
-
-      <div className="search-results">
-        <h2>Categories</h2>
-        <p>{volunteer.categories.length ? volunteer.categories.join(", ") : "No categories"}</p>
-      </div>
-
-      <div className="search-results">
-        <h2>Availability</h2>
-        <AvailabilityList windows={volunteer.availability} />
-      </div>
-
-      <div className="button-row">
-        <button type="button" onClick={() => onRequestVolunteer(volunteer)}>
-          Send request
-        </button>
-        {backButton}
-      </div>
-    </section>
+    </div>
   );
 }

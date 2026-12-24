@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import PasswordField from "../components/PasswordField";
 import { loginUser } from "../services/authService";
 
-export default function LoginPage({ onLoggedIn, onShowRegister }) {
+export default function LoginPage({ onLoggedIn }) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -27,9 +31,8 @@ export default function LoginPage({ onLoggedIn, onShowRegister }) {
   }
 
   return (
-    <section className="card">
-      <h1>Log in</h1>
-      <p className="lede">Use the email and password from your account.</p>
+    <AuthLayout>
+      <PageHeader title="Log in" subtitle="Use the email and password from your account." />
       <form onSubmit={handleSubmit}>
         <label>
           Email
@@ -38,6 +41,7 @@ export default function LoginPage({ onLoggedIn, onShowRegister }) {
             type="email"
             value={form.email}
             onChange={updateField}
+            autoComplete="email"
             required
           />
         </label>
@@ -49,17 +53,14 @@ export default function LoginPage({ onLoggedIn, onShowRegister }) {
           autoComplete="current-password"
           required
         />
-        {error ? <p className="error">{error}</p> : null}
-        <button type="submit" disabled={submitting}>
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <button type="submit" className="block" disabled={submitting}>
           {submitting ? "Signing in..." : "Log in"}
         </button>
       </form>
       <p className="switch">
-        Need an account?{" "}
-        <button type="button" className="link" onClick={onShowRegister}>
-          Register
-        </button>
+        Need an account? <Link to="/register">Register</Link>
       </p>
-    </section>
+    </AuthLayout>
   );
 }

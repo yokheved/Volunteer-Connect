@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Check, X } from "lucide-react";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import { setStoredToken } from "../services/authService";
 import { approveRequest, rejectRequest } from "../services/requestService";
 import { getMyVolunteer, listMyVolunteerRequests } from "../services/volunteerService";
@@ -24,12 +27,17 @@ function MonthlyGoal({ hours }) {
   }
   return (
     <>
-      <p>
-        {hours.completed} / {hours.goal} hours · {hours.remaining} hours left
+      <p className="big">
+        {hours.completed} / {hours.goal} hours
       </p>
+      <p className="muted">{hours.remaining} hours left</p>
       {hours.progress_percent != null ? (
         <div className="goal-progress">
-          <progress max="100" value={hours.progress_percent} />
+          <progress
+            max="100"
+            value={hours.progress_percent}
+            aria-label="Progress toward the monthly goal"
+          />
           <span>{hours.progress_percent}%</span>
         </div>
       ) : null}
@@ -37,7 +45,7 @@ function MonthlyGoal({ hours }) {
   );
 }
 
-export default function VolunteerDashboardPage({ onLoggedOut, onShowProfile }) {
+export default function VolunteerDashboardPage({ onLoggedOut }) {
   const [volunteer, setVolunteer] = useState(null);
   const [pending, setPending] = useState(null);
   const [upcoming, setUpcoming] = useState(null);
@@ -96,81 +104,93 @@ export default function VolunteerDashboardPage({ onLoggedOut, onShowProfile }) {
 
   if (!volunteer || !pending || !upcoming) {
     return (
-      <section className="card">
-        <h1>Dashboard</h1>
-        {error ? <p className="error">{error}</p> : <p className="lede">Loading...</p>}
-      </section>
+      <div className="page">
+        <PageHeader title="Dashboard" backTo="/" />
+        <section className="card">
+          {error ? <ErrorText>{error}</ErrorText> : <p className="lede">Loading...</p>}
+        </section>
+      </div>
     );
   }
 
   const next = upcoming[0];
 
   return (
-    <section className="card">
-      <h1>Dashboard – {monthTitle(volunteer.monthly_hours.month)}</h1>
-      {error ? <p className="error">{error}</p> : null}
+    <div className="page">
+      <PageHeader title={`Dashboard – ${monthTitle(volunteer.monthly_hours.month)}`} backTo="/" />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <div className="dashboard-grid">
+        <section className="card" aria-labelledby="goal-title">
+          <h2 id="goal-title">Monthly goal</h2>
+          <MonthlyGoal hours={volunteer.monthly_hours} />
+        </section>
 
-      <div className="search-results">
-        <h2>Monthly goal</h2>
-        <MonthlyGoal hours={volunteer.monthly_hours} />
-      </div>
-
-      <div className="search-results">
-        <h2>Next activity</h2>
-        {next ? (
-          <article className="search-result">
-            <p>
-              {next.client_name} · {next.category} · {formatDate(next.date)} {next.start_time}{" "}
-              · {next.duration}h
-            </p>
-            <p>{next.location}</p>
-          </article>
-        ) : (
-          <p className="lede">No upcoming activities.</p>
-        )}
-      </div>
-
-      <div className="search-results">
-        <h2>Pending requests ({pending.length})</h2>
-        {pending.length === 0 ? (
-          <p className="lede">No pending requests.</p>
-        ) : (
-          pending.map((request) => (
-            <article key={request.id} className="search-result">
-              <p>
-                {request.client_name} · {request.category} · {formatDate(request.date)}{" "}
-                {request.start_time} · {request.duration}h
+        <section className="card highlight" aria-labelledby="next-title">
+          <h2 id="next-title">Next activity</h2>
+          {next ? (
+            <>
+              <p className="big" dir="auto">
+                {next.client_name}
               </p>
-              <p>{request.description}</p>
-              <div className="button-row">
-                <button
-                  type="button"
-                  disabled={busyId === request.id}
-                  onClick={() => decide(approveRequest, request.id)}
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  disabled={busyId === request.id}
-                  onClick={() => decide(rejectRequest, request.id)}
-                >
-                  Reject
-                </button>
-              </div>
-            </article>
-          ))
-        )}
-      </div>
+              <p>
+                {next.category} · {formatDate(next.date)} {next.start_time} · {next.duration}h
+              </p>
+              <p className="muted" dir="auto">
+                {next.location}
+              </p>
+            </>
+          ) : (
+            <p className="lede">No upcoming activities.</p>
+          )}
+        </section>
 
-      <Schedule days={schedule} nameOf={(request) => request.client_name} />
+        <section className="card span-2" aria-labelledby="pending-title">
+          <h2 id="pending-title">
+            Pending requests <span className="count">{pending.length}</span>
+          </h2>
+          {pending.length === 0 ? (
+            <p className="lede">No pending requests.</p>
+          ) : (
+            <ul className="item-list">
+              {pending.map((request) => (
+                <li key={request.id} className="list-item list-item--stacked">
+                  <p>
+                    <strong dir="auto">{request.client_name}</strong> · {request.category} ·{" "}
+                    {formatDate(request.date)} {request.start_time} · {request.duration}h
+                  </p>
+                  <p dir="auto" className="multiline">
+                    {request.description}
+                  </p>
+                  <div className="button-row">
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={busyId === request.id}
+                      onClick={() => decide(approveRequest, request.id)}
+                    >
+                      <Check aria-hidden="true" size={16} />
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="danger small"
+                      disabled={busyId === request.id}
+                      onClick={() => decide(rejectRequest, request.id)}
+                    >
+                      <X aria-hidden="true" size={16} />
+                      Reject
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      <div className="button-row">
-        <button type="button" className="secondary" onClick={onShowProfile}>
-          Back to profile
-        </button>
+        <section className="card span-2">
+          <Schedule days={schedule} nameOf={(request) => request.client_name} />
+        </section>
       </div>
-    </section>
+    </div>
   );
 }

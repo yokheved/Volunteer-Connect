@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
+import { ErrorText } from "../components/Messages";
+import PageHeader from "../components/PageHeader";
 import Schedule from "../components/Schedule";
 import { setStoredToken } from "../services/authService";
 import { listMyClientRequests } from "../services/clientService";
@@ -8,36 +12,38 @@ const COMPLETED_SHOWN = 10;
 
 function RequestRow({ request }) {
   return (
-    <article className="search-result">
+    <li className="list-item">
       <p>
-        To: {request.volunteer_name} · {request.category} · {formatDate(request.date)}{" "}
-        {request.start_time} · {request.duration}h
+        To: <span dir="auto">{request.volunteer_name}</span> · {request.category} ·{" "}
+        {formatDate(request.date)} {request.start_time} · {request.duration}h
       </p>
-      <div className="request-footer">
-        <span className={`status status-${request.status.toLowerCase()}`}>
-          {statusLabel(request.status)}
-        </span>
-      </div>
-    </article>
+      <span className={`status status-${request.status.toLowerCase()}`}>
+        {statusLabel(request.status)}
+      </span>
+    </li>
   );
 }
 
-function RequestSection({ title, requests, total, empty }) {
+function RequestSection({ id, title, requests, total, empty, className = "card" }) {
   return (
-    <div className="search-results">
-      <h2>
-        {title} ({total ?? requests.length})
+    <section className={className} aria-labelledby={id}>
+      <h2 id={id}>
+        {title} <span className="count">{total ?? requests.length}</span>
       </h2>
       {requests.length === 0 ? (
         <p className="lede">{empty}</p>
       ) : (
-        requests.map((request) => <RequestRow key={request.id} request={request} />)
+        <ul className="item-list">
+          {requests.map((request) => (
+            <RequestRow key={request.id} request={request} />
+          ))}
+        </ul>
       )}
-    </div>
+    </section>
   );
 }
 
-export default function ClientDashboardPage({ onLoggedOut, onShowProfile }) {
+export default function ClientDashboardPage({ onLoggedOut }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
@@ -72,60 +78,79 @@ export default function ClientDashboardPage({ onLoggedOut, onShowProfile }) {
     load();
   }, [load]);
 
+  const header = (
+    <PageHeader
+      title="Client dashboard"
+      backTo="/"
+      actions={
+        <Link to="/search" className="button">
+          <Search aria-hidden="true" size={18} />
+          Find volunteers
+        </Link>
+      }
+    />
+  );
+
   if (!data) {
     return (
-      <section className="card">
-        <h1>Client dashboard</h1>
-        {error ? <p className="error">{error}</p> : <p className="lede">Loading...</p>}
-      </section>
+      <div className="page">
+        {header}
+        <section className="card">
+          {error ? <ErrorText>{error}</ErrorText> : <p className="lede">Loading...</p>}
+        </section>
+      </div>
     );
   }
 
   const next = data.upcoming[0];
 
   return (
-    <section className="card">
-      <h1>Client dashboard</h1>
-      {error ? <p className="error">{error}</p> : null}
-
-      <div className="search-results">
-        <h2>Next activity</h2>
-        {next ? (
-          <article className="search-result">
-            <p>
-              {next.volunteer_name} · {next.category} · {formatDate(next.date)}{" "}
-              {next.start_time} · {next.duration}h
-            </p>
-            <p>{next.location}</p>
-          </article>
-        ) : (
-          <p className="lede">No upcoming activities.</p>
-        )}
+    <div className="page">
+      {header}
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <div className="dashboard-grid">
+        <section className="card highlight" aria-labelledby="next-title">
+          <h2 id="next-title">Next activity</h2>
+          {next ? (
+            <>
+              <p className="big" dir="auto">
+                {next.volunteer_name}
+              </p>
+              <p>
+                {next.category} · {formatDate(next.date)} {next.start_time} · {next.duration}h
+              </p>
+              <p className="muted" dir="auto">
+                {next.location}
+              </p>
+            </>
+          ) : (
+            <p className="lede">No upcoming activities.</p>
+          )}
+        </section>
+        <section className="card">
+          <Schedule days={data.schedule} nameOf={(request) => request.volunteer_name} />
+        </section>
+        <RequestSection
+          id="pending-title"
+          title="Pending requests"
+          requests={data.pending}
+          empty="No pending requests."
+        />
+        <RequestSection
+          id="approved-title"
+          title="Approved requests"
+          requests={data.upcoming}
+          empty="No approved requests."
+        />
+        <RequestSection
+          id="completed-title"
+          className="card span-2"
+          title="Completed activities"
+          requests={data.completed.slice(0, COMPLETED_SHOWN)}
+          total={data.completed.length}
+          empty="No completed activities yet."
+        />
       </div>
-
-      <RequestSection
-        title="Pending requests"
-        requests={data.pending}
-        empty="No pending requests."
-      />
-      <RequestSection
-        title="Approved requests"
-        requests={data.upcoming}
-        empty="No approved requests."
-      />
-      <Schedule days={data.schedule} nameOf={(request) => request.volunteer_name} />
-      <RequestSection
-        title="Completed activities"
-        requests={data.completed.slice(0, COMPLETED_SHOWN)}
-        total={data.completed.length}
-        empty="No completed activities yet."
-      />
-
-      <div className="button-row">
-        <button type="button" className="secondary" onClick={onShowProfile}>
-          Back to profile
-        </button>
-      </div>
-    </section>
+    </div>
   );
 }
