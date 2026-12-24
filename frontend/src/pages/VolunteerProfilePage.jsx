@@ -7,17 +7,12 @@ import { setStoredToken } from "../services/authService";
 import { getVolunteer } from "../services/clientService";
 import { matchLevel } from "../utils/matching";
 
-<<<<<<< HEAD
 export default function VolunteerProfilePage({
   volunteerId,
   match,
   onLoggedOut,
-  onShowSearch,
   onRequestVolunteer,
 }) {
-=======
-export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onRequestVolunteer }) {
->>>>>>> origin/ui-redesign
   const [volunteer, setVolunteer] = useState(null);
   const [error, setError] = useState("");
 
@@ -43,17 +38,8 @@ export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onReque
     };
   }, [volunteerId, onLoggedOut]);
 
-<<<<<<< HEAD
-  const backButton = (
-    <button type="button" className="secondary" onClick={onShowSearch}>
-      Back to search
-    </button>
-  );
-
   const level = match ? matchLevel(match.score) : null;
 
-=======
->>>>>>> origin/ui-redesign
   if (!volunteer) {
     return (
       <div className="page">
@@ -66,36 +52,6 @@ export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onReque
   }
 
   return (
-<<<<<<< HEAD
-    <section className="card">
-      <h1>{volunteer.name}</h1>
-      <p className="lede">{volunteer.address}</p>
-
-      {match ? (
-        <div className="search-results">
-          <h2>Match</h2>
-          <div className={`match-level ${level.tone}`}>
-            <span className="match-score">{match.score}</span>
-            <span>{level.label}</span>
-          </div>
-          <div
-            className={`match-bar ${level.tone}`}
-            role="meter"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={match.score}
-            aria-label={`Match level ${match.score} out of 100`}
-          >
-            <span style={{ width: `${match.score}%` }} />
-          </div>
-          {match.explanation ? <p>{match.explanation}</p> : null}
-        </div>
-      ) : null}
-
-      <div className="search-results">
-        <h2>About me</h2>
-        <p>{volunteer.about_me || "—"}</p>
-=======
     <div className="page">
       <PageHeader
         title={volunteer.name}
@@ -110,6 +66,26 @@ export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onReque
         }
       />
       <div className="dashboard-grid">
+        {match ? (
+          <section className="card span-2" aria-labelledby="match-title">
+            <h2 id="match-title">Match</h2>
+            <div className={`match-level ${level.tone}`}>
+              <span className="match-score">{match.score}</span>
+              <span>{level.label}</span>
+            </div>
+            <div
+              className={`match-bar ${level.tone}`}
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={match.score}
+              aria-label={`Match level ${match.score} out of 100`}
+            >
+              <span style={{ width: `${match.score}%` }} />
+            </div>
+            {match.explanation ? <p dir="auto">{match.explanation}</p> : null}
+          </section>
+        ) : null}
         <section className="card span-2" aria-labelledby="about-title">
           <h2 id="about-title">About me</h2>
           <p dir="auto" className="multiline">
@@ -134,7 +110,6 @@ export default function VolunteerProfilePage({ volunteerId, onLoggedOut, onReque
           <h2 id="availability-title">Availability</h2>
           <AvailabilityList windows={volunteer.availability} />
         </section>
->>>>>>> origin/ui-redesign
       </div>
     </div>
   );

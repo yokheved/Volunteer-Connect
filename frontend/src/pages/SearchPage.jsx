@@ -187,105 +187,6 @@ export default function SearchPage({
             onRequestVolunteer={onRequestVolunteer}
             onViewVolunteer={onViewVolunteer}
           />
-<<<<<<< HEAD
-          <div className="button-row">
-            <button type="button" className="secondary" onClick={onShowProfile}>
-              Back to profile
-            </button>
-          </div>
-        </>
-      ) : null}
-      {mode === QUICK_MODE ? (
-      <form onSubmit={handleSearch}>
-        <label>
-          Category
-          <select name="category" value={filters.category} onChange={updateField}>
-            <option value="">Any category</option>
-            {ALLOWED_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          What do you need?
-          <textarea
-            name="description"
-            value={filters.description}
-            onChange={updateField}
-            rows={4}
-            minLength={MIN_TEXT_LENGTH}
-            required
-          />
-        </label>
-        <label>
-          Date
-          <input
-            name="date"
-            type="date"
-            value={filters.date}
-            onChange={updateField}
-            required
-          />
-        </label>
-        <label>
-          Start time
-          <input
-            name="start_time"
-            type="time"
-            value={filters.start_time}
-            onChange={updateField}
-            required
-          />
-        </label>
-        <label>
-          Duration (hours)
-          <input
-            name="duration"
-            type="number"
-            min="1"
-            max={MAX_DURATION_HOURS}
-            value={filters.duration}
-            onChange={updateField}
-            required
-          />
-        </label>
-        <AddressAutocomplete
-          id="search-location"
-          label="Location"
-          value={filters.locationText}
-          onChange={handleLocationText}
-          onPlaceSelected={handlePlaceSelected}
-          onPlaceCleared={handlePlaceCleared}
-        />
-        <label>
-          Distance
-          <select
-            name="radius_km"
-            value={filters.radius_km}
-            onChange={updateField}
-            disabled={!place}
-          >
-            {RADIUS_OPTIONS.map((km) => (
-              <option key={km} value={String(km)}>
-                Within {km} km
-              </option>
-            ))}
-          </select>
-        </label>
-        {error ? <p className="error">{error}</p> : null}
-        <div className="button-row">
-          <button type="submit" disabled={searching}>
-            {searching ? "Searching..." : "Search"}
-          </button>
-          <button type="button" className="secondary" onClick={onShowProfile}>
-            Back to profile
-          </button>
-        </div>
-      </form>
-      ) : null}
-=======
         ) : (
           <form onSubmit={handleSearch}>
             <div className="form-grid">
@@ -302,7 +203,13 @@ export default function SearchPage({
               </label>
               <label>
                 Date
-                <input name="date" type="date" value={filters.date} onChange={updateField} />
+                <input
+                  name="date"
+                  type="date"
+                  value={filters.date}
+                  onChange={updateField}
+                  required
+                />
               </label>
               <label>
                 Start time
@@ -311,6 +218,19 @@ export default function SearchPage({
                   type="time"
                   value={filters.start_time}
                   onChange={updateField}
+                  required
+                />
+              </label>
+              <label>
+                Duration (hours)
+                <input
+                  name="duration"
+                  type="number"
+                  min="1"
+                  max={MAX_DURATION_HOURS}
+                  value={filters.duration}
+                  onChange={updateField}
+                  required
                 />
               </label>
               <label>
@@ -329,6 +249,17 @@ export default function SearchPage({
                 </select>
               </label>
             </div>
+            <label>
+              What do you need?
+              <textarea
+                name="description"
+                value={filters.description}
+                onChange={updateField}
+                rows={4}
+                minLength={MIN_TEXT_LENGTH}
+                required
+              />
+            </label>
             <AddressAutocomplete
               id="search-location"
               label="Location"
@@ -347,7 +278,6 @@ export default function SearchPage({
           </form>
         )}
       </section>
->>>>>>> origin/ui-redesign
       {mode === QUICK_MODE && volunteers ? (
         <section className="results" aria-labelledby="quick-results-title">
           <h2 id="quick-results-title">

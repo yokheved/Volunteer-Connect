@@ -258,18 +258,13 @@ export default function AgentSearch({
                         </button>
                         <button
                           type="button"
-<<<<<<< HEAD
-                          className="secondary"
+                          className="secondary small"
                           onClick={() =>
                             onViewVolunteer(item.volunteer_id, {
                               score: item.score,
                               explanation: item.explanation,
                             })
                           }
-=======
-                          className="secondary small"
-                          onClick={() => onViewVolunteer(item.volunteer_id)}
->>>>>>> origin/ui-redesign
                         >
                           <UserRound aria-hidden="true" size={16} />
                           View profile
@@ -310,50 +305,6 @@ export default function AgentSearch({
           ))}
         </select>
       </label>
-<<<<<<< HEAD
-      <label>
-        What do you need?
-        <textarea
-          name="description"
-          value={form.description}
-          onChange={updateField}
-          rows={4}
-          minLength={MIN_TEXT_LENGTH}
-          placeholder="For example: my 85-year-old mother needs patient help with grocery shopping."
-          required
-        />
-        <span className="hint">
-          At least {MIN_TEXT_LENGTH} characters ({form.description.trim().length} so far). The
-          agent matches volunteers by what you write here.
-        </span>
-      </label>
-      <label>
-        Date
-        <input name="date" type="date" value={form.date} onChange={updateField} required />
-      </label>
-      <label>
-        Start time
-        <input
-          name="start_time"
-          type="time"
-          value={form.start_time}
-          onChange={updateField}
-          required
-        />
-      </label>
-      <label>
-        Duration (hours)
-        <input
-          name="duration"
-          type="number"
-          min="1"
-          max={MAX_DURATION_HOURS}
-          value={form.duration}
-          onChange={updateField}
-          required
-        />
-      </label>
-=======
       <TextAreaField
         label="What do you need?"
         name="description"
@@ -362,32 +313,34 @@ export default function AgentSearch({
         placeholder="For example: my 85-year-old mother needs patient help with grocery shopping."
         hint="The agent matches volunteers by what you write here. You can write in Hebrew or English."
       />
-      <fieldset>
-        <legend>When (optional)</legend>
-        <p className="hint">Fill in all three, or leave them empty.</p>
-        <div className="form-grid form-grid--3">
-          <label>
-            Date
-            <input name="date" type="date" value={form.date} onChange={updateField} />
-          </label>
-          <label>
-            Start time
-            <input name="start_time" type="time" value={form.start_time} onChange={updateField} />
-          </label>
-          <label>
-            Duration (hours)
-            <input
-              name="duration"
-              type="number"
-              min="1"
-              max={MAX_DURATION_HOURS}
-              value={form.duration}
-              onChange={updateField}
-            />
-          </label>
-        </div>
-      </fieldset>
->>>>>>> origin/ui-redesign
+      <div className="form-grid form-grid--3">
+        <label>
+          Date
+          <input name="date" type="date" value={form.date} onChange={updateField} required />
+        </label>
+        <label>
+          Start time
+          <input
+            name="start_time"
+            type="time"
+            value={form.start_time}
+            onChange={updateField}
+            required
+          />
+        </label>
+        <label>
+          Duration (hours)
+          <input
+            name="duration"
+            type="number"
+            min="1"
+            max={MAX_DURATION_HOURS}
+            value={form.duration}
+            onChange={updateField}
+            required
+          />
+        </label>
+      </div>
       <label>
         Distance from your address
         <select name="radius_km" value={form.radius_km} onChange={updateField}>
