@@ -19,6 +19,7 @@ VOLUNTEER_ONLY = {
     "confirm_password": "password",
     "phone": "0500000102",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -29,6 +30,7 @@ MORNING = {
     "confirm_password": "password",
     "phone": "0500000103",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 MORNING_ABOUT = "I enjoy assisting elderly people."
@@ -40,6 +42,7 @@ AFTERNOON = {
     "confirm_password": "password",
     "phone": "0500000104",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **OTHER_PLACE,
 }
 
@@ -50,6 +53,7 @@ BOTH_ROLES = {
     "confirm_password": "password",
     "phone": "0500000105",
     "roles": ["CLIENT", "VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 

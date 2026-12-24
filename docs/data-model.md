@@ -14,7 +14,7 @@ VolunteerRequest
 DomainEvent
 ```
 
-Additional tables may be added during implementation for AI matching results or vector-document references.
+AI matching adds a `matching_requests` table here, and the vector entries live in a separate vector database (see below).
 
 ---
 
@@ -68,7 +68,7 @@ created_at
 | about_me | Free-text volunteer description |
 | created_at | Account creation timestamp |
 
-`monthly_hours_goal` and `about_me` are mainly relevant when the user has the VOLUNTEER role.
+`monthly_hours_goal` and `about_me` are mainly relevant when the user has the VOLUNTEER role. `about_me` is required for every volunteer, at least 30 characters, because it is the volunteer's main entry in the vector database. A volunteering request `description` is also at least 30 characters.
 
 **Location rules:**
 
@@ -331,37 +331,43 @@ VolunteerRequestCompleted
 
 # AI Matching Results
 
-The Deep Agent produces matching results that should be available to the application.
-
-A possible table is:
+Each search creates a **matching request**. The agent process reads it, works on it, and writes the result back to the same row. Matching happens before a volunteering request exists, so a matching request is not linked to one.
 
 ```text
-matching_results
+matching_requests
 ------------------------
 id
-request_id
-volunteer_id
-match_score
-report
+client_id
+category
+description
+date
+start_time
+duration
+radius_km
+status
+result
+error
 created_at
+updated_at
 ```
 
 ## Fields
 
 | Field | Description |
 |---|---|
-| id | Match result identifier |
-| request_id | Related volunteering request |
-| volunteer_id | Evaluated volunteer |
-| match_score | Agent-generated compatibility score |
-| report | Explanation of the match |
-| created_at | Matching timestamp |
+| id | Matching request identifier; the frontend polls by this id |
+| client_id | The authenticated client who searched |
+| category, description | What the client needs; the description is the semantic query |
+| date, start_time, duration | Optional timeslot |
+| radius_km | Optional radius |
+| status | `QUEUED`, `PROCESSING`, `DONE`, or `FAILED` |
+| result | JSON list of at most six volunteers, each with `volunteer_id`, `score`, and `explanation`, best first |
+| error | Why the request failed, when `status` is `FAILED` |
+| created_at, updated_at | Timestamps |
 
-This table is optional until the AI matching implementation is built, but some persistent representation of the matching report will be required because the report is displayed in the UI.
+The status values are different from a volunteering request's `PENDING`, so the two are not confused. The agent claims a request with a conditional update from `QUEUED` to `PROCESSING`. The events are `MatchingRequested` (created), `MatchingStarted` (claimed), `MatchingCompleted` and `MatchingFailed`.
 
-The agent returns at most six volunteers during search, before a volunteering request exists. Saving that list is later agent work. This table remains an optional future store and is not written by `check_volunteer_schedule`.
-
-Travel times are obtained by `check_volunteer_schedule` from Google Maps when the tool runs. They are not a column on this table, and the agent does not pass them in. The written `report` can explain the travel and schedule result.
+Travel times are obtained by `check_volunteer_schedule` from Google Maps when the tool runs. They are not stored as columns. The explanation can mention the travel result.
 
 ---
 
@@ -369,35 +375,27 @@ Travel times are obtained by `check_volunteer_schedule` from Google Maps when th
 
 Semantic text is stored in the vector database rather than directly replacing relational data.
 
-Possible vector documents include:
+The vector database (PostgreSQL with pgvector on Supabase) holds two kinds of entries for each volunteer: the About Me, and one entry per completed task.
 
 ```text
-Volunteer About Me
-Volunteer experience
-Previous volunteering descriptions
-Volunteering request descriptions
-```
-
-Each vector record should retain a reference to the corresponding relational entity.
-
-Conceptually:
-
-```text
-vector_document
+volunteer_embeddings
 ------------------------
-id
-entity_type
-entity_id
-text
-embedding
+id             text   'vol-14-about' or 'vol-14-task-31'
+volunteer_id   int    reference to users.id
+type           text   'about_me' or 'completed_task'
+category       text   task category; empty for about_me
+content        text   the original text
+embedding      vector(1024)
 ```
-
-Example:
 
 ```text
-entity_type = VOLUNTEER_PROFILE
-entity_id = 14
+index_cursor
+------------------------
+name           text   'domain_events'
+last_event_id  int    the last domain event that was indexed
 ```
+
+The agent process fills these tables from domain events (`UserRegistered`, `UserProfileUpdated`, `VolunteerRequestCompleted`). The About Me entry is replaced on each save; task entries are added. Volunteering request descriptions are not stored; a new request description is embedded only as the search query.
 
 The relational database remains the source of structured application information.
 
@@ -417,10 +415,9 @@ The vector database is used only for semantic retrieval.
                 │         │
                 │         └──────── Availability
                 │
-                └──────── VolunteerRequest ─────── Volunteer
-                              │
-                              │
-                              └──────── MatchingResult
+                ├──────── VolunteerRequest ─────── Volunteer
+                │
+                └──────── MatchingRequest
 ```
 
 More explicitly:
@@ -434,7 +431,7 @@ User(client) 1 ─── N VolunteerRequest
 
 User(volunteer) 1 ─── N VolunteerRequest
 
-VolunteerRequest 1 ─── N MatchingResult
+User(client) 1 ─── N MatchingRequest
 ```
 
 ---
@@ -455,7 +452,7 @@ Used for:
 - Requests
 - Status
 - Event history
-- Matching reports
+- Matching requests and their results
 
 ## Vector Database
 
@@ -475,6 +472,4 @@ The vector database stores only the text and metadata required for semantic sear
 
 The main cloud operational database is Microsoft SQL Server hosted using Somee.com.
 
-The vector database is handled separately because vector support depends on the selected service and database compatibility.
-
-The exact vector-storage implementation may change without affecting the logical data model described in this document.
+The vector database is PostgreSQL with pgvector on Supabase, separate from Somee because SQL Server on Somee has no vector search.

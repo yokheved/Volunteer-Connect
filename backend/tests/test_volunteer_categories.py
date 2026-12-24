@@ -23,6 +23,7 @@ VOLUNTEER = {
     "confirm_password": "password",
     "phone": "0500000002",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -33,6 +34,7 @@ BOTH_ROLES = {
     "confirm_password": "password",
     "phone": "0500000003",
     "roles": ["CLIENT", "VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 

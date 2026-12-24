@@ -1,0 +1,15 @@
+# Ollama for the agent: embeddings (bge-m3) and the ranking LLM.
+# Start:  docker compose up -d        (from backend/agent)
+# Models: docker exec -it volunteer-connect-ollama ollama pull bge-m3
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: volunteer-connect-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama-models:

@@ -25,6 +25,7 @@ VOLUNTEER_ONLY = {
     "confirm_password": "password",
     "phone": "0500000302",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -35,6 +36,7 @@ MORNING = {
     "confirm_password": "password",
     "phone": "0500000303",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -45,6 +47,7 @@ AFTERNOON = {
     "confirm_password": "password",
     "phone": "0500000304",
     "roles": ["VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **OTHER_PLACE,
 }
 
@@ -55,6 +58,7 @@ BOTH_ROLES = {
     "confirm_password": "password",
     "phone": "0500000305",
     "roles": ["CLIENT", "VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -132,7 +136,7 @@ def test_registered_arguments_are_client_and_optional_filters():
         "client_id",
         "category",
         "date",
-        "start_time",
+        "timeslot",
         "radius_km",
     }
     assert schema.get("required") == ["client_id"]
@@ -278,10 +282,84 @@ def test_radius_outside_1_to_100_is_rejected(client, app, monkeypatch, radius_km
         _search(client_id=client_id, radius_km=radius_km)
 
 
-def test_date_without_start_time_is_a_tool_error(client, app, monkeypatch):
+def test_date_without_timeslot_is_a_tool_error(client, app, monkeypatch):
     _bind(monkeypatch, app)
     _auth_header(client, CLIENT)
     client_id = _user_id(app, CLIENT["email"])
 
-    with pytest.raises(ToolError, match="date and start_time must be sent together"):
+    with pytest.raises(ToolError, match="date and timeslot must be sent together"):
         _search(client_id=client_id, date="2026-10-12")
+    with pytest.raises(ToolError, match="date and timeslot must be sent together"):
+        _search(client_id=client_id, timeslot="10:00-12:00")
+
+
+def test_badly_formed_timeslot_is_a_tool_error(client, app, monkeypatch):
+    _bind(monkeypatch, app)
+    _auth_header(client, CLIENT)
+    client_id = _user_id(app, CLIENT["email"])
+
+    with pytest.raises(ToolError, match="timeslot must be HH:MM-HH:MM"):
+        _search(client_id=client_id, date="2026-10-12", timeslot="10:00")
+
+
+# 2026-10-12 is a Monday.
+SLOT_DAY = "2026-10-12"
+
+
+def _set_monday_window(client, payload, start, end):
+    headers = _setup_volunteer(client, payload, ["Shopping"])
+    client.put(
+        "/api/volunteers/me/availability",
+        headers=headers,
+        json={"availability": [{"day_of_week": "MONDAY", "start_time": start, "end_time": end}]},
+    )
+
+
+def test_timeslot_must_fit_the_whole_window(client, app, monkeypatch):
+    _bind(monkeypatch, app)
+    _set_monday_window(client, MORNING, "09:00", "11:00")
+    _set_monday_window(client, AFTERNOON, "09:00", "13:00")
+    _auth_header(client, CLIENT)
+    client_id = _user_id(app, CLIENT["email"])
+
+    result = _search(client_id=client_id, date=SLOT_DAY, timeslot="10:00-12:00")
+
+    assert [item["name"] for item in result.volunteers] == ["Zoe Afternoon"]
+
+
+def test_volunteer_with_an_overlapping_approved_task_is_left_out(client, app, monkeypatch):
+    from datetime import date, time
+
+    from app.models.volunteer_request import APPROVED, VolunteerRequest
+
+    _bind(monkeypatch, app)
+    _set_monday_window(client, MORNING, "08:00", "14:00")
+    _set_monday_window(client, AFTERNOON, "08:00", "14:00")
+    _auth_header(client, CLIENT)
+    client_id = _user_id(app, CLIENT["email"])
+    busy_id = _user_id(app, MORNING["email"])
+    with app.app_context():
+        db.session.add(
+            VolunteerRequest(
+                client_id=client_id,
+                volunteer_id=busy_id,
+                category="Shopping",
+                date=date(2026, 10, 12),
+                start_time=time(11, 0),
+                duration=2,
+                location=FIXTURE_PLACE["address"],
+                google_place_id=FIXTURE_PLACE["google_place_id"],
+                latitude=FIXTURE_PLACE["latitude"],
+                longitude=FIXTURE_PLACE["longitude"],
+                location_cached_at=date(2026, 10, 1),
+                description="Approved task that overlaps the searched timeslot.",
+                status=APPROVED,
+            )
+        )
+        db.session.commit()
+
+    overlapping = _search(client_id=client_id, date=SLOT_DAY, timeslot="10:00-12:00")
+    free_after = _search(client_id=client_id, date=SLOT_DAY, timeslot="13:00-14:00")
+
+    assert [item["name"] for item in overlapping.volunteers] == ["Zoe Afternoon"]
+    assert [item["name"] for item in free_after.volunteers] == ["Ada Morning", "Zoe Afternoon"]

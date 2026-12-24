@@ -7,6 +7,7 @@ VALID_USER = {
     "confirm_password": "password",
     "phone": "0500000000",
     "roles": ["CLIENT", "VOLUNTEER"],
+    "about_me": "I enjoy helping people in my neighborhood with everyday tasks.",
     **FIXTURE_PLACE,
 }
 
@@ -32,6 +33,55 @@ def test_register_valid_user(client):
     assert "password" not in body
     assert "password_hash" not in body
     assert body["id"] >= 1
+
+
+def test_volunteer_about_me_is_stored_and_in_the_event(client, app):
+    import json
+
+    from app.extensions import db
+    from app.models.domain_event import DomainEvent
+    from app.models.user import User
+
+    assert _register(client).status_code == 201
+    with app.app_context():
+        user = db.session.execute(
+            db.select(User).where(User.email == VALID_USER["email"])
+        ).scalar_one()
+        assert user.about_me == VALID_USER["about_me"]
+        event = db.session.execute(
+            db.select(DomainEvent).where(DomainEvent.event_type == "UserRegistered")
+        ).scalar_one()
+        assert json.loads(event.event_data)["about_me"] == VALID_USER["about_me"]
+
+
+def test_volunteer_without_about_me_is_rejected(client):
+    payload = dict(VALID_USER)
+    del payload["about_me"]
+    response = client.post("/api/auth/register", json=payload)
+
+    assert response.status_code == 400
+    assert "about_me" in response.get_json()["error"]
+
+
+def test_volunteer_with_short_about_me_is_rejected(client):
+    response = _register(client, about_me="  I like helping  ")
+
+    assert response.status_code == 400
+    assert "30" in response.get_json()["error"]
+
+
+def test_client_only_cannot_send_about_me(client):
+    response = _register(client, roles=["CLIENT"])
+
+    assert response.status_code == 400
+    assert "about_me" in response.get_json()["error"]
+
+
+def test_client_only_registers_without_about_me(client):
+    payload = dict(VALID_USER, roles=["CLIENT"])
+    del payload["about_me"]
+
+    assert client.post("/api/auth/register", json=payload).status_code == 201
 
 
 def test_reject_duplicate_email(client):

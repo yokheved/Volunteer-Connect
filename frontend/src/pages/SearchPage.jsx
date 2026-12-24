@@ -1,11 +1,20 @@
 import { useCallback, useState } from "react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import AgentSearch from "../components/AgentSearch";
 import AvailabilityList from "../components/AvailabilityList";
 import { setStoredToken } from "../services/authService";
-import { searchVolunteers } from "../services/clientService";
+import {
+  agentSearchEnabled,
+  createSearchRequest,
+  searchVolunteers,
+} from "../services/clientService";
 import { ALLOWED_CATEGORIES } from "../services/volunteerService";
+import { MAX_DURATION_HOURS } from "../utils/matching";
+import { MIN_TEXT_LENGTH, textTooShort } from "../utils/textRules";
 
 const RADIUS_OPTIONS = [5, 10, 25, 50];
+const AGENT_MODE = "agent";
+const QUICK_MODE = "quick";
 
 export default function SearchPage({
   prefill,
@@ -22,8 +31,10 @@ export default function SearchPage({
     () =>
       savedSearch?.filters || {
         category: prefill?.category || "",
+        description: prefill?.description || "",
         date: prefill?.date || "",
         start_time: prefill?.start_time || "",
+        duration: prefill?.duration ? String(prefill.duration) : "",
         locationText: prefill?.location || "",
         radius_km: "10",
       },
@@ -42,6 +53,12 @@ export default function SearchPage({
   const [volunteers, setVolunteers] = useState(savedSearch?.volunteers || null);
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
+  const [mode, setMode] = useState(savedSearch?.mode || AGENT_MODE);
+
+  function changeMode(nextMode) {
+    setMode(nextMode);
+    onSearchChange({ ...(savedSearch || {}), mode: nextMode });
+  }
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -61,20 +78,33 @@ export default function SearchPage({
       setError("Choose a location from the suggestions, or clear the field.");
       return;
     }
+    if (textTooShort(filters.description)) {
+      setError(`Describe the request in at least ${MIN_TEXT_LENGTH} characters.`);
+      return;
+    }
+    if (!filters.date || !filters.start_time || !filters.duration) {
+      setError("Fill in the date, start time and duration.");
+      return;
+    }
     setVolunteers(null);
     setSearching(true);
     try {
-      const data = await searchVolunteers({
+      const structuredFilters = {
         category: filters.category,
         date: filters.date,
         start_time: filters.start_time ? filters.start_time.slice(0, 5) : "",
         latitude: place ? String(place.latitude) : "",
         longitude: place ? String(place.longitude) : "",
         radius_km: place ? filters.radius_km : "",
-      });
+      };
+      // Quick search stays on GET /api/volunteers. createSearchRequest is the
+      // structured helper when the agent-search flag is off.
+      const data = agentSearchEnabled()
+        ? await searchVolunteers(structuredFilters)
+        : await createSearchRequest(structuredFilters);
       const found = data.volunteers || [];
       setVolunteers(found);
-      onSearchChange({ filters, place, volunteers: found });
+      onSearchChange({ mode, filters, place, volunteers: found });
     } catch (err) {
       if (err.status === 401) {
         setStoredToken(null);
@@ -91,11 +121,49 @@ export default function SearchPage({
   return (
     <section className="card">
       <h1>Search volunteers</h1>
+      <div className="mode-switch" role="tablist" aria-label="Search type">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === AGENT_MODE}
+          className={mode === AGENT_MODE ? "active" : ""}
+          onClick={() => changeMode(AGENT_MODE)}
+        >
+          Smart match (AI agent)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === QUICK_MODE}
+          className={mode === QUICK_MODE ? "active" : ""}
+          onClick={() => changeMode(QUICK_MODE)}
+        >
+          Quick search
+        </button>
+      </div>
       <p className="lede">
         {prefill && !savedSearch
-          ? "Filled in from your rejected request. Edit the filters and search again."
-          : "Filter by category, time, and location."}
+          ? "Filled in from your rejected request. Edit it and search again."
+          : mode === AGENT_MODE
+            ? "Describe what you need. The agent ranks the volunteers who fit best and explains why."
+            : "Filter by category, time, and location. Results come back right away."}
       </p>
+      {mode === AGENT_MODE ? (
+        <>
+          <AgentSearch
+            prefill={prefill}
+            onLoggedOut={onLoggedOut}
+            onRequestVolunteer={onRequestVolunteer}
+            onViewVolunteer={onViewVolunteer}
+          />
+          <div className="button-row">
+            <button type="button" className="secondary" onClick={onShowProfile}>
+              Back to profile
+            </button>
+          </div>
+        </>
+      ) : null}
+      {mode === QUICK_MODE ? (
       <form onSubmit={handleSearch}>
         <label>
           Category
@@ -109,12 +177,24 @@ export default function SearchPage({
           </select>
         </label>
         <label>
+          What do you need?
+          <textarea
+            name="description"
+            value={filters.description}
+            onChange={updateField}
+            rows={4}
+            minLength={MIN_TEXT_LENGTH}
+            required
+          />
+        </label>
+        <label>
           Date
           <input
             name="date"
             type="date"
             value={filters.date}
             onChange={updateField}
+            required
           />
         </label>
         <label>
@@ -124,6 +204,19 @@ export default function SearchPage({
             type="time"
             value={filters.start_time}
             onChange={updateField}
+            required
+          />
+        </label>
+        <label>
+          Duration (hours)
+          <input
+            name="duration"
+            type="number"
+            min="1"
+            max={MAX_DURATION_HOURS}
+            value={filters.duration}
+            onChange={updateField}
+            required
           />
         </label>
         <AddressAutocomplete
@@ -159,7 +252,8 @@ export default function SearchPage({
           </button>
         </div>
       </form>
-      {volunteers ? (
+      ) : null}
+      {mode === QUICK_MODE && volunteers ? (
         <div className="search-results">
           {volunteers.length === 0 ? (
             <p className="lede">No volunteers match these filters.</p>

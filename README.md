@@ -167,17 +167,19 @@ The agent processes volunteering requests and relevant volunteer information and
 
 The Deep Agent manages the matching workflow as follows:
 
-1. A client searches for volunteers and may include a date and start time.
-2. Flask validates the search and gives the agent the authenticated client's id.
-3. The agent calls `search_volunteers` for the structured filters.
-4. When the search includes a date and start time, the agent calls `check_volunteer_schedule`.
-5. That tool reads approved commitments and calls Google Maps MCP for the travel time from home or from the previous approved task.
-6. The agent combines the structured search with the schedule result.
-7. The agent uses semantic search, `get_volunteer_history`, `get_volunteer_details`, and Tavily when they help judge the candidates.
-8. The agent returns at most six volunteers, with a short explanation for each.
-9. The screen shows three volunteers first. **Show More** reveals the other three only when more than three were returned.
+1. A client searches for volunteers with a category, a description of the request, and optionally a date, a timeslot, and a radius.
+2. Flask stores a **matching request** with its own id and the authenticated client's id, and returns that id. Several matching requests can run at the same time.
+3. The agent, in its own process, reads the queued matching request from the database.
+4. The agent calls `search_volunteers` for the hard rules: category, radius, the whole timeslot inside the volunteer's weekly availability, and no overlap with an approved task. This step does not call Google.
+5. The agent runs three rounds of semantic search over the candidates' vectors. Each round leaves out the vectors already found. Each found vector is attached to its volunteer, and volunteers are sorted by the average score of their vectors. A volunteer with no found vector has an average of 0.
+6. Going down the sorted list, the agent calls `check_volunteer_schedule`, which uses Google Maps for travel time, until seven volunteers pass or the list ends. A volunteer with no found vector is skipped unless the agent would otherwise fall short of seven.
+7. For each of those volunteers the LLM receives the three best matching texts with their scores, the scores of the other completed tasks, the About Me, the profile, and the schedule result. It may also use Tavily.
+8. The LLM ranks them and writes a short explanation for each. When it received seven, it excludes exactly one and returns six. When it received fewer, it returns all of them. The explanation describes the kind of experience and never quotes names or details from earlier requests.
+9. The result is checked and stored on the matching request. The screen shows three volunteers first. **Show More** reveals the others.
 10. A volunteering request is created, with status `PENDING`, only after the client selects a volunteer and submits it.
 11. The selected volunteer approves or rejects that request. The agent does not send email.
+
+The limits (three rounds, twenty vectors per round, seven candidates, six results, three texts per volunteer) are named constants in `backend/agent/constants.py`.
 
 The matching process may consider:
 
@@ -192,7 +194,7 @@ The agent can combine information from:
 
 - The relational database
 - A vector database using RAG
-- External services through MCP: Tavily for web search, and Google Maps for travel time. The schedule tool calls Google Maps. The agent does not query the database directly.
+- External services through MCP: Tavily for web search, and Google Maps for travel time. The schedule tool calls Google Maps. The LLM reads data only through the MCP tools and the retrieved texts.
 
 A possible result:
 
@@ -214,12 +216,16 @@ Highly suitable volunteer for this request.
 
 Structured information such as availability and categories is stored and queried using the relational database.
 
-Free-text information can be embedded and stored in a vector database, including:
+Free-text information is embedded and stored in a vector database:
 
-- Volunteer "About Me" descriptions
-- Volunteering interests
-- Relevant volunteering experience
-- Descriptions of previous volunteering activities
+- The volunteer's About Me. It is required for every volunteer.
+- Each completed volunteering task: its category and description.
+
+Each stored entry keeps the vector, the original text, and metadata with the `volunteer_id`, the type (`about_me` or `completed_task`), and the category. A volunteer can have many entries. The About Me entry is replaced when the profile is saved. A task entry is added when the task becomes `COMPLETED`.
+
+The agent process indexes from the domain events (`UserRegistered`, `UserProfileUpdated`, `VolunteerRequestCompleted`), so saving a profile or closing a task never waits for the vector database. If indexing fails, it is retried on the next round.
+
+Embeddings come from the multilingual `bge-m3` model, run locally with Ollama. The vector database is PostgreSQL with pgvector on Supabase.
 
 Example volunteer description:
 
@@ -353,6 +359,7 @@ The Flask backend writes rotating files under `backend/logs/`:
 - `access.log` — one line per HTTP request
 - `app.log` — application messages
 - `error.log` — errors and unhandled exceptions
+- `agent.log` — one matching request's steps, only when `AGENT_LOGGING` is `true`, `1`, or `yes`
 
 These files are operational logs, not domain events.
 
@@ -419,8 +426,8 @@ The same authenticated user can therefore access both client and volunteer funct
 
 ### Vector Search
 
-- PostgreSQL with pgvector or another compatible vector database
-- Embeddings
+- PostgreSQL with pgvector (Supabase)
+- Embeddings with `bge-m3` through Ollama
 - Semantic similarity search
 - RAG
 
@@ -434,7 +441,7 @@ The same authenticated user can therefore access both client and volunteer funct
 
 External services can be accessed through **MCP (Model Context Protocol)**.
 
-Four custom MCP tools are developed for the project: `search_volunteers`, `get_volunteer_details`, `check_volunteer_schedule`, and `get_volunteer_history`. Tavily and Google Maps are external MCP services. They are not custom tools. Google Places Autocomplete in the web app is separate from these MCP tools.
+Two custom MCP tools are developed for the project: `search_volunteers` and `check_volunteer_schedule`. Tavily and Google Maps are external MCP services. They are not custom tools. Google Places Autocomplete in the web app is separate from these MCP tools.
 
 ### Development
 
@@ -447,20 +454,46 @@ Four custom MCP tools are developed for the project: `search_volunteers`, `get_v
 
 ## 🔧 MCP Tools
 
-The project exposes four custom MCP tools from one MCP server. Semantic matching stays in the RAG layer. `check_volunteer_schedule` calls Google Maps for travel time.
+The project exposes two custom MCP tools from one MCP server. Semantic matching stays in the RAG layer. `check_volunteer_schedule` calls Google Maps for travel time.
 
 ```text
-search_volunteers(client_id, category, date, start_time, radius_km)
-get_volunteer_details(...)
+search_volunteers(client_id, category, date, timeslot, radius_km)
 check_volunteer_schedule(date, timeslot, client_id, volunteer_id)
-get_volunteer_history(...)
 ```
+
+A separate profile tool or history tool is not needed. `search_volunteers` already returns each candidate's public profile, and the volunteer's About Me and completed tasks are in the vector database.
+
+`search_volunteers` applies the hard rules. `date` (`YYYY-MM-DD`) and `timeslot` (`HH:MM-HH:MM`) are sent together or not at all; with them, only volunteers whose weekly availability covers the whole timeslot and who have no approved task overlapping it are returned. That needs no Google call. `check_volunteer_schedule` is called later, only for the best-ranked volunteers, for travel time.
+
+Every volunteer has an About Me of at least 30 characters, and every volunteering request and matching request has a description of at least 30 characters, because semantic search works on these texts.
+
+### Running the agent
+
+The agent is a separate process. From the project folder in Command Prompt:
+
+```text
+run-agent.cmd
+```
+
+That starts Ollama, makes sure `bge-m3` and `qwen2.5:7b` are present, and keeps the worker running in the same window. Ctrl+C stops the worker and leaves the Ollama container running. The Flask backend must already be running if a matching request is going to be created. The script does not start Flask, the frontend, or `seed_demo.py`.
+
+The same steps can still be run separately. From the `backend` folder:
+
+```text
+cd agent
+docker compose up -d                 # Ollama, once per session
+cd ..
+.venv\Scripts\python.exe agent\scripts\seed_demo.py   # demo data, once
+.venv\Scripts\python.exe agent\worker.py              # keep it running
+```
+
+The worker indexes new domain events into the vector database, then takes the oldest `QUEUED` matching request, runs it, and stores the result. It starts the MCP server itself over stdio. The LLM is set by `AGENT_LLM_MODEL` in `.env` (`ollama:qwen2.5:7b` by default, or for example `anthropic:claude-sonnet-5-5` with `ANTHROPIC_API_KEY`). Tavily is used only when `TAVILY_API_KEY` is set. Set `AGENT_LOGGING=true` to write each matching request's received fields, candidate ids, semantic scores, schedule checks, LLM ids, and final status to `backend/logs/agent.log`. The file does not store embeddings, retrieved texts, or secrets.
+
+On a laptop without a dedicated GPU, a local 7B model takes a few minutes per matching request.
 
 `search_volunteers` calls the existing volunteer search. `category` is optional. `date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all, and they only check the volunteer's declared weekly window. `radius_km` is optional, from 1 to 100. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search. There is no request id and no coordinate argument. The call does not create or change a request.
 
 Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
-
-`get_volunteer_details` returns the public profile for one or more volunteers. `get_volunteer_history` returns completed tasks, categories, relevant experience, and participation statistics from existing records.
 
 `check_volunteer_schedule` runs during search, before a volunteering request exists. Each call names the date, the timeslot (`HH:MM-HH:MM`), the client, and the volunteer. There is no shared client id and no request id. The place is the client's saved Place ID. The tool rejects a timeslot that overlaps one of that volunteer's approved tasks. When another approved task ends just before the slot, it calls Google Maps for the drive from that task to the client and rejects the slot if the drive runs into the earlier finish. When another approved task starts just after the slot, it calls Google Maps for the drive from the client to that task and rejects the slot if the drive runs into the later start. A missing travel time is not treated as zero. The tool does not create or change a request.
 
@@ -489,9 +522,14 @@ VolunteerConnect/
 │   │   ├── queries/
 │   │   ├── models/
 │   │   ├── services/
-│   │   ├── agents/
-│   │   ├── rag/
 │   │   └── routes/
+│   │
+│   ├── agent/           # everything the agent process uses
+│   │   ├── mcp_server.py, maps_client.py
+│   │   ├── constants.py, ollama_client.py, worker.py
+│   │   ├── rag/         # vector store and event-driven indexer
+│   │   ├── matching/    # pipeline and LLM ranking
+│   │   └── scripts/     # reindex and demo data
 │   │
 │   ├── tests/
 │   └── requirements.txt

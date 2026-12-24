@@ -45,12 +45,14 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     from app.models import (  # noqa: F401
         Availability,
         DomainEvent,
+        MatchingRequest,
         User,
         VolunteerCategory,
         VolunteerRequest,
     )
     from app.routes.auth import auth_bp
     from app.routes.clients import clients_bp
+    from app.routes.matching import matching_bp
     from app.routes.requests import requests_bp
     from app.routes.users import users_bp
     from app.routes.volunteers import volunteers_bp
@@ -60,6 +62,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.register_blueprint(volunteers_bp)
     app.register_blueprint(clients_bp)
     app.register_blueprint(requests_bp)
+    app.register_blueprint(matching_bp)
     _register_error_handlers(app)
     _register_jwt_handlers(app)
     _register_request_logging(app, access_logger)

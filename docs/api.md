@@ -47,9 +47,12 @@ Example request:
   "google_place_id": "ChIJi8mnMiQGhk8R0qK2G1jW7Zc",
   "latitude": 31.7788,
   "longitude": 35.2254,
-  "roles": ["CLIENT", "VOLUNTEER"]
+  "roles": ["CLIENT", "VOLUNTEER"],
+  "about_me": "I enjoy helping older people with shopping and errands."
 }
 ```
+
+`about_me` is required when `roles` includes `VOLUNTEER`, at least 30 characters after trimming. A client-only registration must not send it. Otherwise the API returns `400`. It is stored and included in the `UserRegistered` event.
 
 Example response:
 
@@ -167,7 +170,7 @@ Example request:
   "longitude": 35.2254,
   "new_password": "newpassword",
   "confirm_password": "newpassword",
-  "about_me": "I enjoy helping elderly people.",
+  "about_me": "I enjoy helping elderly people with shopping and errands.",
   "monthly_hours_goal": 20
 }
 ```
@@ -183,6 +186,8 @@ Only the authenticated user's profile may be modified. The user id comes from th
 Address updates require the same four location fields as registration. An address without a place id or coordinates returns `400`. If the stored address is unchanged, resend the stored place id and coordinates.
 
 `about_me` and `monthly_hours_goal` are accepted only when the roles in this request include `VOLUNTEER`. A user who does not include `VOLUNTEER` in that request and sends either field receives `403`. A client may set those fields in the same save that adds the `VOLUNTEER` role.
+
+While the roles in the request include `VOLUNTEER`, the user must end up with an About Me of at least 30 characters: either `about_me` is sent with at least 30 characters, or it is omitted and the stored one is kept. Clearing it, or adding the `VOLUNTEER` role without one, returns `400`. `monthly_hours_goal` can still be cleared with `null`.
 
 ---
 
@@ -337,10 +342,13 @@ Optional query parameters:
 category
 date
 start_time
+end_time
 latitude
 longitude
 radius_km
 ```
+
+`end_time` is optional and needs `date` and `start_time`. With it, a volunteer is returned only when one weekly window covers the whole `start_time`–`end_time` slot and no approved task of that volunteer overlaps it. Without it, only the start time is checked against the weekly window.
 
 Example:
 
@@ -385,7 +393,7 @@ A missing, invalid, expired, or revoked token returns `401`. A user without the 
 
 The initial search uses structured application data.
 
-AI matching may further evaluate suitable candidates later. When the search includes a date and start time, the agent can call `check_volunteer_schedule`. This endpoint does not run AI matching and does not call Google.
+AI matching runs separately, through [Create Matching Request](#create-matching-request). This endpoint does not run AI matching and does not call Google.
 
 Requires the CLIENT role.
 
@@ -437,7 +445,7 @@ POST /api/requests
 
 Requires the CLIENT role.
 
-The body contains `volunteer_id`, `category`, `date` (`YYYY-MM-DD`), `start_time` (`HH:MM`), `duration` (a whole number of hours, at least 1), and `description` (1–2000 characters).
+The body contains `volunteer_id`, `category`, `date` (`YYYY-MM-DD`), `start_time` (`HH:MM`), `duration` (a whole number of hours, at least 1), and `description` (30–2000 characters).
 
 The task location is optional in the body: `location` (formatted address), `google_place_id`, `latitude`, and `longitude`, from a place the client picked in Google Places autocomplete. The four fields are sent together; sending only some of them returns `400`. When they are sent, `location_cached_at` is set to now (or kept from the profile if the place id is the client's saved one). When they are omitted, all five fields are copied from the client's saved Google place; if the client has no saved place id or coordinates, the command returns `400`. The server makes no Google request.
 
@@ -458,7 +466,7 @@ Example request:
   "date": "2026-10-15",
   "start_time": "10:00",
   "duration": 2,
-  "description": "Help with grocery shopping."
+  "description": "Help with weekly grocery shopping for my mother."
 }
 ```
 
@@ -484,7 +492,7 @@ A successful response is `201`:
   "latitude": 31.7788,
   "longitude": 35.2254,
   "location_cached_at": "2026-10-18T07:31:00",
-  "description": "Help with grocery shopping.",
+  "description": "Help with weekly grocery shopping for my mother.",
   "status": "PENDING",
   "created_at": "2026-10-18T07:31:01"
 }
@@ -538,7 +546,7 @@ Email, phone, and password are not returned. A missing or invalid token returns 
     "start_time": "10:00",
     "duration": 2,
     "location": "1 Kikar Safra, Jerusalem, Israel",
-    "description": "Help with grocery shopping.",
+    "description": "Help with weekly grocery shopping for my mother.",
     "status": "PENDING",
     "my_role": "VOLUNTEER",
     "client_name": "Dana Cohen",
@@ -688,36 +696,67 @@ The `status`, `from` and `to` parameters and their validation are the same as in
 
 # AI Matching
 
-## Get Matching Results
+Matching runs in the agent process (`backend/agent/worker.py`), not inside the HTTP request, so the client creates a matching request and then polls it by id. Several matching requests can run at the same time.
+
+## Create Matching Request
 
 ```http
-GET /api/requests/{request_id}/matches
+POST /api/matching
 ```
 
-Returns volunteers ranked by the Deep Agent during search. A volunteering request does not have to exist yet. Saving this list, and this endpoint, are later work. The schedule tool does not write these rows.
-
-The agent returns at most six volunteers, ordered by match score from highest to lowest. If fewer volunteers are eligible, the array is shorter.
-
-The React screen shows the first three matches. **Show More** reveals the remaining stored matches, and only when the array has more than three. That limit of three is a presentation choice. The API still returns the full stored list, up to six.
-
-Example response:
+CLIENT role required. The client id comes from the JWT.
 
 ```json
 {
-  "request_id": 27,
-  "matches": [
-    {
-      "volunteer_id": 12,
-      "match_score": 91,
-      "report": "Volunteer is available and has relevant experience."
-    }
-  ]
+  "category": "Shopping",
+  "description": "Help my 85-year-old mother with grocery shopping. She needs someone patient.",
+  "date": "2027-01-12",
+  "start_time": "10:00",
+  "duration": 2,
+  "radius_km": 10
 }
 ```
 
-The endpoint retrieves stored matching results.
+`category` and `description` are required; `description` is 30 to 2000 characters. `date`, `start_time`, and `duration` are sent together or not at all. `radius_km` is optional, from 1 to 100.
 
-It does not perform the entire AI matching process synchronously as part of the HTTP request. It does not approve or reject the volunteering request.
+Response `201`:
+
+```json
+{ "id": 41, "status": "QUEUED" }
+```
+
+The request records a `MatchingRequested` event.
+
+## Get Matching Request
+
+```http
+GET /api/matching/{id}
+```
+
+Only the client who created the matching request may read it; anyone else gets `404`.
+
+While the agent works, `status` is `QUEUED` or `PROCESSING` and `result` is `null`. When it finishes:
+
+```json
+{
+  "id": 41,
+  "status": "DONE",
+  "result": [
+    {
+      "volunteer_id": 12,
+      "score": 92,
+      "explanation": "Has experience helping older people with shopping and errands."
+    }
+  ],
+  "error": null
+}
+```
+
+`result` has at most six volunteers, best first, and is empty when nobody matched. When the agent fails, `status` is `FAILED` and `error` says why.
+
+The React screen shows the first three volunteers. **Show More** reveals the rest, and only when there are more than three. That limit of three is a presentation choice; the API returns the whole list.
+
+These endpoints do not create, approve, or reject a volunteering request.
 
 ---
 

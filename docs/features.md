@@ -146,7 +146,7 @@ Volunteers can write a free-text description containing information such as:
 - Relevant abilities
 - Preferred volunteering activities
 
-This text can also be embedded into the vector database and used by the RAG system.
+About Me is required for every volunteer and must be at least 30 characters. Registration with the VOLUNTEER role, and every profile save while the user has that role (including the save that adds it), reject a missing or shorter About Me. A client-only user cannot send one. It is embedded into the vector database and used by the RAG system. When the volunteer saves a new About Me, the agent process replaces the stored entry.
 
 ---
 
@@ -245,7 +245,7 @@ Street, building number, and other sensitive account information are not exposed
 - Each search result has a **View profile** button. The profile page loads the volunteer's current data from `GET /api/volunteers/{id}`.
 - **Send request** opens the request form for that volunteer.
 - **Back to search** shows the previous filters and results again. A new search from the profile page starts empty.
-- AI matching information is added together with the AI matching feature.
+- Matching information is shown when the profile is opened from a Smart match result: the agent's score, match level, and explanation. A profile opened from Quick search does not show that block. The public profile API stays unchanged.
 
 ---
 
@@ -329,15 +329,14 @@ Its purpose is to identify and explain potentially strong matches.
 
 ## Structured Candidate Filtering
 
-Before AI processing, the system filters volunteers using structured data.
-
-Typical filters include:
+Before AI processing, the system filters volunteers with hard rules:
 
 - Category
-- Availability
-- Location
+- Radius from the client's location
+- The whole timeslot inside the volunteer's weekly availability
+- No overlap with an approved task
 
-This reduces the number of candidates passed to the semantic matching stage.
+Only volunteers who pass these rules reach semantic matching. Google Maps is not called at this stage.
 
 ---
 
@@ -345,12 +344,12 @@ This reduces the number of candidates passed to the semantic matching stage.
 
 The system uses RAG and a vector database to compare volunteering requests with semantic volunteer information.
 
-Possible volunteer information includes:
+The vector database holds, for each volunteer:
 
-- About Me
-- Experience
-- Volunteering interests
-- Previous volunteering descriptions
+- The About Me
+- One entry per completed volunteering task, with its category and description
+
+Each entry keeps the `volunteer_id`, so a volunteer can have several entries. The search runs three rounds over the candidates' entries; each round leaves out entries already found. Volunteers are sorted by the average score of their found entries, and a volunteer with no found entry has an average of 0.
 
 Example:
 
@@ -363,6 +362,16 @@ I enjoy assisting senior citizens with errands and shopping.
 ```
 
 The system can identify the semantic relationship even when the wording is different.
+
+---
+
+## Travel Check and LLM Ranking
+
+Going down the sorted list, the agent calls `check_volunteer_schedule`, which uses Google Maps, until seven volunteers pass or the list ends. A volunteer with no found entry is skipped unless the agent would otherwise fall short of seven.
+
+The LLM receives those volunteers. For each one: the three best matching texts with their scores, the scores of the other completed tasks, the About Me, the profile, and the schedule result. It weighs relevance to the request, the amount of relevant experience, travel time, and fairness to new volunteers. When it received seven, it excludes exactly one and returns six. When it received fewer, it ranks all of them and excludes none.
+
+The explanation describes the kind of experience. It never quotes names, addresses, or other details from earlier requests.
 
 ---
 
@@ -391,37 +400,42 @@ The agent returns at most six volunteers for a search, highest score first. If f
 
 ## Matching results display
 
+The search page has two modes. **Smart match (AI agent)** is the default; **Quick search** is the earlier structured search, which returns results right away without the agent.
+
+In Smart match the client chooses a category, describes the request (at least 30 characters), and fills in a date, start time and duration together. A distance from the profile address is optional. The page sends `POST /api/matching`, then asks `GET /api/matching/{id}` every few seconds and shows a waiting message. The id is kept for the browser session, so leaving the page and coming back keeps waiting. The client can cancel and start a new search.
+
+Quick search uses the same required description, date, start time and duration on the form. It still calls `GET /api/volunteers` with the structured filters. `VITE_AGENT_SEARCH` in `frontend/.env` is `true` or `yes` when the matching helpers should post to the agent.
+
 The client reviews the volunteers the agent returned for the search.
 
 - The list follows the agent's order.
 - The screen shows the first three volunteers.
 - **Show More** reveals the other returned volunteers, at most three more.
 - **Show More** is shown only when more than three volunteers were returned.
-- Each row shows the match information the agent returned, including the score and the written explanation.
+- The results are a table (requirement 4.3) with the rank, the volunteer (name, city, categories), the **match level**, the agent's explanation, and **Request** / **View profile**.
+- The match level is the agent's 0–100 score, a bar, and a label: **High match** (80+), **Good match** (60–79) or **Partial match** (below 60). The thresholds are `MATCH_LEVELS` in `frontend/src/utils/matching.js`.
+- On a narrow screen each row becomes a stacked card with the column names as labels.
+- When nobody matched, the page says so and suggests another date, a wider distance, or the quick search. When the agent failed, it offers **Try again**.
 
 ---
 
 # Custom MCP Tools
 
-The project develops four custom MCP tools on one server: `search_volunteers`, `get_volunteer_details`, `check_volunteer_schedule`, and `get_volunteer_history`.
+The project develops two custom MCP tools on one server: `search_volunteers` and `check_volunteer_schedule`. A profile tool and a history tool are not needed: `search_volunteers` returns each candidate's public profile, and About Me and completed tasks are in the vector database.
 
 ## `search_volunteers`
 
-The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `start_time`, and `radius_km`. There is no request id and no coordinate argument.
+The agent uses this tool for the structured search. It calls the existing volunteer search query. Arguments are `client_id` and optional `category`, `date`, `timeslot`, and `radius_km`. There is no request id and no coordinate argument.
 
-`date` (`YYYY-MM-DD`) and `start_time` (`HH:MM`) are sent together or not at all. They only check the volunteer's declared weekly window. Approved tasks, the timeslot length, and travel time stay in `check_volunteer_schedule`.
+`date` (`YYYY-MM-DD`) and `timeslot` (`HH:MM-HH:MM`) are sent together or not at all. With them, the tool keeps only volunteers whose availability covers the whole timeslot and who have no overlapping approved task, without calling Google. Travel time stays in `check_volunteer_schedule`.
 
 `radius_km` is optional, from 1 to 100. When it is omitted, there is no geographic filter. When it is present, the tool uses the client's stored coordinates and does not call Google. If those coordinates are missing, the tool returns an error and does not search.
 
-Checking that the user exists and has the CLIENT role does not prove the caller is that client. When the Deep Agent is implemented, the backend must bind the tool call to the authenticated client and pass that client's id. This tool does not add that binding yet. Until then, the MCP server must not be exposed to unauthorized callers.
-
-## `get_volunteer_details`
-
-The agent uses this tool for the public profile of one or more volunteers. It reuses the existing volunteer details query.
+Checking that the user exists and has the CLIENT role does not prove the caller is that client. The agent passes the `client_id` stored on the matching request, which the backend took from the authenticated client's JWT. The MCP server runs only as a child process of the agent, over stdio, and must not be exposed to other callers.
 
 ## `check_volunteer_schedule`
 
-The agent uses this tool during search, before a volunteering request exists, and only when the client supplied a date and start time.
+The agent uses this tool during search, before a volunteering request exists, and only when the client supplied a date and timeslot. It is called after semantic ranking, down the sorted list, until seven volunteers pass.
 
 The tool receives `date`, `timeslot` (`HH:MM-HH:MM`), `client_id`, and `volunteer_id` on the call. It does not read a shared client id, and it does not accept a request id or travel minutes. The destination is that client's saved Place ID.
 
@@ -429,17 +443,13 @@ It rejects the timeslot when it sits outside the volunteer's weekly availability
 
 The tool does not create, approve, reject, or modify a request.
 
-## `get_volunteer_history`
-
-The agent uses this tool for structured history: completed tasks, categories, relevant experience, and participation statistics from existing records. The agent combines that history with RAG.
-
 ---
 
 # Google Maps
 
 Google Maps is an external MCP service. `check_volunteer_schedule` calls `https://mapstools.googleapis.com/mcp` and uses `compute_routes` for driving travel time between stored Place IDs. The agent does not call Google for this check, and it does not pass minutes into the tool.
 
-The service does not provide real-time traffic or a prediction for a future departure time. It is not one of the four custom tools. The API key stays in `GOOGLE_MAPS_MCP_API_KEY`.
+The service does not provide real-time traffic or a prediction for a future departure time. It is not one of the custom tools. The API key stays in `GOOGLE_MAPS_MCP_API_KEY`.
 
 ---
 
@@ -447,7 +457,7 @@ The service does not provide real-time traffic or a prediction for a future depa
 
 The Deep Agent may use Tavily through MCP when external up-to-date information is needed.
 
-Tavily is an external search capability and is not one of the four custom MCP tools.
+Tavily is an external search capability and is not one of the custom MCP tools.
 
 It is used only when the matching process requires additional external context.
 
