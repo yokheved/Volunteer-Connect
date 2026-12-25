@@ -91,6 +91,7 @@ def _search_arguments(matching) -> dict:
 def _semantic_rounds(store, query_vector, candidate_ids) -> dict[int, list[dict]]:
     found: dict[int, list[dict]] = {volunteer_id: [] for volunteer_id in candidate_ids}
     seen: list[str] = []
+    #agent loop to search for the best matches
     for _ in range(SEMANTIC_ROUNDS):
         rows = store.search(query_vector, candidate_ids, seen, VECTORS_PER_ROUND)
         if not rows:
@@ -115,6 +116,7 @@ async def _passing_schedule(matching, tools, ranked, found) -> dict[int, str | N
         if timeslot is None:
             passed[volunteer_id] = None
             continue
+        #using mcp tool we created in the tools.py file
         check = await tools.check_volunteer_schedule(
             date=matching.date.isoformat(),
             timeslot=timeslot,

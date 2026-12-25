@@ -206,7 +206,6 @@ async def rank_candidates(matching, candidates: list[dict], ask=None) -> list[di
     """Ranks with the Deep Agent. `ask` replaces the LLM in tests."""
     if not candidates:
         from agent.agent_log import llm_input
-
         llm_input(matching.id, [])
         return []
     sent_ids = [candidate["volunteer_id"] for candidate in candidates]
