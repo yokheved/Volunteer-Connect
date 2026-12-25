@@ -584,7 +584,7 @@ VolunteerConnect/
 
 ## 📌 Project Status
 
-🚧 Currently under development.
+Completed and submitted.
 
 ### Our Workflow
 
